@@ -122,7 +122,7 @@ When `-StorageAccount` and `-StorageContainer` are given, the HTML report, the s
 
 ## What is tested and what is not
 
-The test suite is [tests/Invoke-ARITests.ps1](tests/Invoke-ARITests.ps1). It needs PowerShell 7.4 and nothing else, runs in about twenty seconds, and is run by the CI workflow on Linux and on Windows.
+The test suite is [tests/Invoke-ARITests.ps1](tests/Invoke-ARITests.ps1). It needs PowerShell 7.4 or later and nothing else, runs in about twenty seconds, and is run by the CI workflow on Linux and on Windows. Both jobs pass on GitHub's hosted runners with PowerShell 7.6; the suite was written and first run on 7.4.
 
 ```powershell
 ./tests/Invoke-ARITests.ps1
@@ -138,7 +138,7 @@ A complete `Invoke-ARI` run against a tenant. The pieces are tested; their assem
 
 The Excel workbook. The neutralising function is tested; that ImportExcel then writes those cells as text, and that the workbook otherwise looks as it did, needs a run with ImportExcel installed.
 
-Windows specifics. The access control list on the default folder and the handling of Excel processes are written for Windows and are executed for the first time by the CI workflow's Windows job, and in the case of Excel not even there. Check the folder permissions on a real jump host.
+Windows specifics. The access control list on the default folder is checked by the Windows job of the CI workflow and passes there, on a hosted runner; it has not been read on a real jump host, so check the folder permissions on one of yours. The handling of Excel processes needs Windows with Excel installed and has not been run at all.
 
 Authenticode signing, publishing to an internal repository, and `tools/Install-ARIDependencies.ps1`, none of which could be run where the fork was built. The Azure Pipelines sample was rewritten and has not been run in Azure Pipelines.
 

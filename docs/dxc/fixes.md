@@ -53,7 +53,7 @@ The fork changes the default in `Set-ARIReportPath` to `AzureResourceInventory` 
 
 An operator will notice that reports are in a new place. Scripts that collect output from `C:\AzureResourceInventory` need `-ReportDir` or a new path.
 
-Test: the default path is under `$HOME` and is flagged as the default; a path given with `-ReportDir` is not. On Linux the created folder has mode 700. The Windows branch of the same test checks that inheritance is off, that there are exactly three entries and that they are the three expected identities; it runs in the Windows job of the CI workflow and has not been run on a real shared host. Read the permissions on one of your own hosts before relying on it.
+Test: the default path is under `$HOME` and is flagged as the default; a path given with `-ReportDir` is not. On Linux the created folder has mode 700. The Windows branch of the same test checks that inheritance is off, that there are exactly three entries and that they are the three expected identities; it runs in the Windows job of the CI workflow, where it passes, and has not been run on a real shared host. Read the permissions on one of your own hosts before relying on it.
 
 ## F-05 Sign-in configuration left changed (Medium)
 
