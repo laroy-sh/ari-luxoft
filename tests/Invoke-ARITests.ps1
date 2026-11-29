@@ -800,6 +800,94 @@ Test-Case 'release build lists every file with its hash and a changed file is de
 }
 
 Write-Host ''
+Write-Host 'Mac app and guided run'
+
+$GuidedScript = Join-Path $RepoRoot 'app' 'Start-ARILuxoft.ps1'
+$PwshPath = (Get-Process -Id $PID).Path
+Test-Case 'guided run: prints its version and refuses bad input before it installs or asks anything' {
+    $Out = & $PwshPath -NoLogo -NoProfile -File $GuidedScript -Version
+    Assert-Equal ('ari-luxoft ' + $Manifest.ModuleVersion + '-' + $Manifest.PrivateData.PSData.Prerelease) ([string]$Out)
+    $Out = & $PwshPath -NoLogo -NoProfile -File $GuidedScript -TenantID 'not a tenant' -NonInteractive
+    Assert-Equal 2 $LASTEXITCODE 'a tenant that is neither an ID nor a domain ends the run'
+    Assert-True (($Out -join ' ') -like '*neither a tenant ID nor a domain name*') 'and says why'
+    $Out = & $PwshPath -NoLogo -NoProfile -File $GuidedScript -TenantID 'contoso.onmicrosoft.com' -SubscriptionID 'abc' -NonInteractive
+    Assert-Equal 2 $LASTEXITCODE 'a subscription that is not an ID ends the run'
+    $Out = & $PwshPath -NoLogo -NoProfile -File $GuidedScript -NonInteractive
+    Assert-Equal 2 $LASTEXITCODE 'no tenant and no questions ends the run'
+    Assert-True (($Out -join ' ') -notmatch 'Install-PSResource|installed from') 'nothing was installed on the way'
+    $Names = @((Get-Command $GuidedScript).Parameters.Keys)
+    Assert-True (@($Names | Where-Object { $_ -match '(?i)secret|password|appid|certificate|credential' }).Count -eq 0) 'the guided run takes no secret, password or credential'
+    Assert-True ([System.IO.File]::ReadAllText($GuidedScript) -notmatch '(?i)Read-Host[^\r\n]*-AsSecureString|-Secret\b') 'and passes none on'
+}
+Test-Case 'Mac app: the bundle is complete, versioned and free of the licensed typeface' {
+    $Out = New-TestFolder 'macapp'
+    $Build = & (Join-Path $RepoRoot 'tools' 'New-ARIMacApp.ps1') -OutDir $Out 3>$null
+    $Contents = Join-Path $Build.App 'Contents'
+    [xml]$Plist = [System.IO.File]::ReadAllText((Join-Path $Contents 'Info.plist'))
+    $Keys = @($Plist.plist.dict.key)
+    $Values = @{}
+    $Nodes = @($Plist.plist.dict.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+    for ($i = 0; $i -lt $Nodes.Count - 1; $i += 2) { $Values[$Nodes[$i].InnerText] = $Nodes[$i + 1].InnerText }
+    Assert-True ($Keys -contains 'CFBundleExecutable' -and $Keys -contains 'CFBundleIdentifier') 'the property list has the keys a bundle needs'
+    Assert-Equal ([string]$Manifest.ModuleVersion) $Values['CFBundleShortVersionString'] 'the app version is the module version'
+    Assert-True ($Values['CFBundleVersion'] -match '^\d+(\.\d+){2,3}$') 'the build number is numeric'
+    Assert-True ($Values['CFBundleGetInfoString'] -like ('*' + $Manifest.PrivateData.PSData.Prerelease + '*')) 'the info string carries the fork label'
+    Assert-True ([System.IO.File]::ReadAllText((Join-Path $Contents 'Info.plist')) -notmatch '__ARI_') 'no placeholder left'
+    $Launcher = Join-Path $Contents 'MacOS' $Values['CFBundleExecutable']
+    Assert-True (Test-Path -LiteralPath $Launcher) 'the executable the property list names exists'
+    $Bytes = [System.IO.File]::ReadAllBytes($Launcher)
+    Assert-True ([System.Text.Encoding]::ASCII.GetString($Bytes, 0, 11) -eq '#!/bin/bash') 'the launcher starts with its interpreter line'
+    Assert-True ($Bytes -notcontains 13) 'the launcher has no carriage returns'
+    Assert-True (Test-Path (Join-Path $Contents 'Resources' ($Values['CFBundleIconFile'] + '.icns'))) 'the icon the property list names exists'
+    $ModuleCopy = Join-Path $Contents 'Resources' 'module'
+    foreach ($Relative in 'AzureResourceInventory.psd1', 'AzureResourceInventory.psm1', 'dependencies.lock.psd1', 'LICENSE', 'app/Start-ARILuxoft.ps1', 'tools/Install-ARIDependencies.ps1', 'Modules/Public/PublicFunctions/Invoke-ARI.ps1', 'Modules/Private/5.LuxoftFunctions/Data/checks.json', 'Modules/Private/3.ReportingFunctions/HtmlReport/template.html') {
+        Assert-True (Test-Path -LiteralPath (Join-Path $ModuleCopy $Relative)) "the bundle contains $Relative"
+    }
+    Assert-Equal 0 @(Get-ChildItem -Path $Build.App -Recurse -Filter 'GT-Standard-*.otf').Count 'the licensed typeface is not in the bundle'
+    Assert-True ((Get-Item -LiteralPath $Build.Zip).Length -gt 100000) 'the zip was written'
+    Assert-True ($Build.ZipSha256 -match '^[0-9a-f]{64}$') 'with its hash'
+    if ($PSVersionTable.Platform -eq 'Unix') {
+        $Mode = [System.IO.File]::GetUnixFileMode($Launcher)
+        Assert-True ($Mode.HasFlag([System.IO.UnixFileMode]::UserExecute)) 'the launcher is executable'
+    }
+}
+Test-Case 'Mac app: the launcher writes a correctly quoted command file and says when PowerShell is missing' {
+    if ($PSVersionTable.Platform -ne 'Unix') { return }
+    $Out = New-TestFolder 'mac launcher'
+    $Build = & (Join-Path $RepoRoot 'tools' 'New-ARIMacApp.ps1') -OutDir $Out 3>$null
+    $Launcher = Join-Path $Build.App 'Contents' 'MacOS' 'ari-luxoft'
+    # A PowerShell path with a space and a quote in it, to see that the command file survives it.
+    $Odd = Join-Path $Out "odd dir's"
+    New-Item -ItemType Directory -Path $Odd | Out-Null
+    $FakePwsh = Join-Path $Odd 'pwsh'
+    [System.IO.File]::WriteAllText($FakePwsh, "#!/bin/bash`nprintf 'ARGS:'; printf '[%s]' `"`$@`"; echo`n")
+    [System.IO.File]::SetUnixFileMode($FakePwsh, [System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute')
+    $Support = Join-Path $Out 'support'
+    $env:ARI_LUXOFT_DRYRUN = '1'; $env:ARI_LUXOFT_SUPPORT = $Support; $env:ARI_LUXOFT_PWSH = $FakePwsh
+    try {
+        $Printed = & /bin/bash $Launcher
+        Assert-Equal 0 $LASTEXITCODE 'the launcher ends cleanly'
+        $CommandFile = Join-Path $Support 'Run ARI Luxoft.command'
+        Assert-Equal $CommandFile ([string]$Printed[0]) 'it reports the command file'
+        Assert-Equal ([int][System.IO.UnixFileMode]'UserRead, UserWrite, UserExecute') ([int][System.IO.File]::GetUnixFileMode($CommandFile)) 'the command file is private to the user'
+        # Run the line that starts PowerShell, with the stand-in, and look at the arguments it received.
+        $Line = [System.IO.File]::ReadAllLines($CommandFile) | Where-Object { $_ -like '*Start-ARILuxoft.ps1*' }
+        $Received = & /bin/bash -c $Line
+        $Expected = 'ARGS:[-NoLogo][-NoProfile][-File][' + (Join-Path $Build.App 'Contents' 'Resources' 'module' 'app' 'Start-ARILuxoft.ps1') + ']'
+        Assert-Equal $Expected ([string]$Received) 'PowerShell is started with the script inside the bundle, paths intact'
+
+        $env:ARI_LUXOFT_PWSH = ''
+        $SavedPath = $env:PATH
+        try { $env:PATH = '/nonexistent'; $Message = & /bin/bash $Launcher 2>&1 } finally { $env:PATH = $SavedPath }
+        if (-not (Test-Path '/opt/homebrew/bin/pwsh') -and -not (Test-Path '/usr/local/bin/pwsh') -and -not (Test-Path '/usr/local/microsoft/powershell/7/pwsh')) {
+            Assert-Equal 1 $LASTEXITCODE 'without PowerShell the launcher stops'
+            Assert-True (($Message -join ' ') -like '*PowerShell 7 was not found*') 'and says what to install'
+        }
+    }
+    finally { Remove-Item Env:ARI_LUXOFT_DRYRUN, Env:ARI_LUXOFT_SUPPORT, Env:ARI_LUXOFT_PWSH -ErrorAction SilentlyContinue }
+}
+
+Write-Host ''
 $Failed = @($Script:Results | Where-Object { -not $_.Passed })
 $Total = ($Script:Results | Measure-Object -Property Seconds -Sum).Sum
 Write-Host ('{0} tests, {1} passed, {2} failed, {3:N1} s' -f $Script:Results.Count, ($Script:Results.Count - $Failed.Count), $Failed.Count, $Total)

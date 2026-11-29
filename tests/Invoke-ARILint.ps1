@@ -20,6 +20,7 @@ $Targets = @(
     Get-ChildItem -Path (Join-Path $RepoRoot 'Modules' 'Private' '5.LuxoftFunctions') -Filter '*.ps1' -File
     Get-Item -LiteralPath (Join-Path $RepoRoot 'Modules' 'Private' '3.ReportingFunctions' 'Export-ARIHtmlReport.ps1')
     Get-ChildItem -Path (Join-Path $RepoRoot 'tools') -Filter '*.ps1' -File
+    Get-ChildItem -Path (Join-Path $RepoRoot 'app') -Filter '*.ps1' -File
     Get-ChildItem -Path (Join-Path $RepoRoot 'tests') -Filter '*.ps1' -File
 )
 # Write-Host is how the upstream tool talks to its operator and the fork follows it; plural nouns and

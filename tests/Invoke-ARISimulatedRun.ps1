@@ -10,8 +10,9 @@ the machine are replaced, in this session, by functions that return invented dat
 group and a handful of storage accounts whose tags carry markup, script and spreadsheet-formula payloads. No token
 is issued, so the REST reads cannot start and must show up as collection gaps.
 
-Two runs are made. The first builds the workbook, the HTML report, a snapshot and the diagram. The second runs
-with -SkipExcel on a changed estate and compares itself with the first snapshot.
+Three runs are made. The first builds the workbook, the HTML report, a snapshot and the diagram. The second runs
+with -SkipExcel on a changed estate and compares itself with the first snapshot. The third builds the Mac app
+bundle and starts the guided run from inside it, without questions, the way the app and the ari-luxoft command do.
 
 Needs the dependency modules: ./tools/Install-ARIDependencies.ps1. It makes no network request and needs no
 Azure account. It does not replace a run against a real tenant: the invented estate has one resource type, and
@@ -184,7 +185,26 @@ $Manifest2 = Get-ChildItem $OutDir -Filter 'Sim2_Manifest_*.json' | Select-Objec
 Confirm-That ($Manifest2 -and (Test-ARIEvidenceManifest -Path $Manifest2.FullName).Passed) 'the manifest of the second run verifies'
 
 Write-Host ''
-Write-Host ('First run {0:N0} s, second run {1:N0} s. {2} checks failed.' -f $FirstSeconds, $SecondSeconds, $Script:Failures.Count)
+Write-Host 'Third run: the guided run, started from a freshly built Mac app bundle'
+$Timer.Restart()
+$Build = & (Join-Path $RepoRoot 'tools' 'New-ARIMacApp.ps1') -OutDir (Join-Path $OutDir 'macapp') 3>$null
+$Guided = Join-Path $Build.App 'Contents' 'Resources' 'module' 'app' 'Start-ARILuxoft.ps1'
+Confirm-That (Test-Path -LiteralPath $Guided) 'the app bundle contains the guided-run script'
+& $Guided -TenantID $Global:SimTenant -ReportDir $OutDir -ReportName Sim3 -NonInteractive -NoOpen *> (Join-Path $OutDir 'run3.log')
+$ThirdSeconds = $Timer.Elapsed.TotalSeconds
+$Log3 = [System.IO.File]::ReadAllText((Join-Path $OutDir 'run3.log'))
+Confirm-That (@(Get-ChildItem $OutDir -Filter 'Sim3_Report_*.html').Count -eq 1 -and @(Get-ChildItem $OutDir -Filter 'Sim3_Report_*.xlsx').Count -eq 0) 'the guided run wrote the HTML report and no workbook'
+Confirm-That ($Log3 -match 'Manifest check: all \d+ files match') 'the guided run verified its manifest'
+$Drift3 = Get-ChildItem $OutDir -Filter 'Sim3_Drift_*.json' | Select-Object -First 1
+Confirm-That ($Drift3) 'the guided run found the earlier snapshot of the same tenant and compared with it'
+if ($Drift3) {
+    $Summary3 = ([System.IO.File]::ReadAllText($Drift3.FullName) | ConvertFrom-Json).summary
+    Confirm-That ([string]$Summary3.baselineFile -like 'Sim2_Snapshot_*' -and ($Summary3.added + $Summary3.removed + $Summary3.changed) -eq 0) 'it chose the newest snapshot, and an unchanged estate shows no drift'
+}
+Confirm-That ((Get-Module AzureResourceInventory).ModuleBase -like (Join-Path $Build.App '*')) 'the run used the module inside the app bundle'
+
+Write-Host ''
+Write-Host ('First run {0:N0} s, second run {1:N0} s, third run {2:N0} s. {3} checks failed.' -f $FirstSeconds, $SecondSeconds, $ThirdSeconds, $Script:Failures.Count)
 foreach ($Name in 'Get-AzContext', 'Set-AzContext', 'Get-AzSubscription', 'Connect-AzAccount', 'Get-AzAccessToken', 'Get-AzComputeResourceSku', 'Search-AzGraph') { Remove-Item "Function:\$Name" -ErrorAction SilentlyContinue }
 Remove-Variable -Name SimSubscription, SimTenant, SimPayloads, SimSecondRun, SimQueries -Scope Global -ErrorAction SilentlyContinue
 if ($Script:Failures.Count -gt 0) { Write-Host "Logs and output are in $OutDir"; exit 1 }

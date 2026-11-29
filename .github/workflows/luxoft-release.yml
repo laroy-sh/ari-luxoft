@@ -1,0 +1,53 @@
+# Publishes a release of the Luxoft fork: the Mac disk image and zip, and the hashes of both.
+# It runs only when someone starts it by hand (Actions, "Luxoft fork release", Run workflow), from the main
+# branch. The tag is the version in the module manifest, for example v3.6.16-luxoft1, and a version that has
+# already been released is refused. Only the publish job can write to the repository.
+name: Luxoft fork release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the unit suite
+        shell: pwsh
+        run: ./tests/Invoke-ARITests.ps1
+
+      - name: Build the Mac app
+        shell: pwsh
+        run: |
+          $Build = ./tools/New-ARIMacApp.ps1 -OutDir ./out
+          $Build | Format-List
+          "ARI_VERSION=$($Build.Version)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v$ARI_VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists already. Raise the version in AzureResourceInventory.psd1 first." >&2
+            exit 1
+          fi
+          (cd out && shasum -a 256 *.dmg *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release create "$TAG" out/*.dmg out/*.zip out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --title "Azure Resource Inventory - Luxoft fork $ARI_VERSION" \
+            --notes "Mac app (unsigned) as a disk image and as a zip, built from commit $GITHUB_SHA. Installation and the one-time approval macOS asks for are described in docs/luxoft/mac.md. SHA256SUMS.txt lists the hashes of the files."
