@@ -1,30 +1,40 @@
 <#
 .Synopsis
-Renders the HTML report from synthetic data, with no Azure sign-in and no Az modules.
+Renders the fork's outputs from synthetic data, with no Azure sign-in and no Az modules.
 
 .DESCRIPTION
-Development aid for the DXC Luxoft HTML report. It reads the real inventory modules for their sheet names, columns
-and highlight rules, fills a temporary report cache with invented rows in the same shape the processing phase
-writes, and calls Export-ARIHtmlReport. Every name, ID and number it produces is fictional.
+Development aid for the DXC Luxoft fork. It reads the real inventory modules for their sheet names and columns
+and the real checks file, fills a temporary report cache with invented rows in the shape the processing phase
+writes, and runs the same code path as Invoke-ARI -HtmlReport -Snapshot -CompareWith: checks, snapshot, drift,
+HTML report and evidence manifest. A second, slightly different data set serves as the earlier run, so the
+drift view has something to show. Every name, ID and number is fictional.
 
 .EXAMPLE
-pwsh ./tools/New-ARISampleReport.ps1 -OutFile ./sample-report.html
+pwsh ./tools/New-ARISampleReport.ps1 -OutDir ./sample
 #>
 [CmdletBinding()]
 param(
-    [string]$OutFile = (Join-Path $PWD 'ARI_Sample_Report.html'),
+    [string]$OutDir = (Join-Path $PWD 'ARI_Sample'),
     [int]$Seed = 20261129,
     # Multiplies the row counts, to try the report at the size of a large estate
     [int]$Scale = 1,
-    [string]$Sensitivity = 'DXC Internal'
+    [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
+    [string]$Sensitivity = 'DXC Internal',
+    [ValidateSet('DXC Luxoft', 'DXC')]
+    [string]$Brand = 'DXC Luxoft'
 )
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $RepoRoot 'Modules' 'Private' '3.ReportingFunctions' 'Export-ARIHtmlReport.ps1')
+Get-ChildItem (Join-Path $RepoRoot 'Modules' 'Private' '5.DxcFunctions') -Filter '*.ps1' | ForEach-Object { . $_.FullName }
 $ModulesPath = Join-Path $RepoRoot 'Modules' 'Public' 'InventoryModules'
-$Cache = Join-Path ([System.IO.Path]::GetTempPath()) ('ari-sample-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $Cache | Out-Null
+$Work = Join-Path ([System.IO.Path]::GetTempPath()) ('ari-sample-' + [guid]::NewGuid().ToString('N'))
+$Cache = Join-Path $Work 'ReportCache'
+New-Item -ItemType Directory -Path $Cache -Force | Out-Null
+New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
+$ChecksBySheet = @{}
+foreach ($Check in (Get-ARIChecks).checks) { $ChecksBySheet[$Check.sheet + '|' + $Check.column] = $Check }
 
 $null = Get-Random -SetSeed $Seed
 function Pick { param([object[]]$From) $From[(Get-Random -Maximum $From.Count)] }
@@ -45,6 +55,7 @@ $Volume = @{
     'Public IPs' = 37; 'Key Vaults' = 41; 'SQL DBs' = 26; 'SQL Servers' = 9; 'AKS' = 11; 'App Services' = 48; 'App Service Plan' = 17
     'Private Endpoint' = 96; 'Network Interface' = 171; 'Load Balancers' = 14; 'Container Registries' = 7; 'Log Analytics' = 12
     'Recovery Vaults' = 8; 'Private DNS' = 29; 'Route Tables' = 19; 'Application Gateways' = 6; 'PostgreSQL Flexible' = 13
+    'SQL MI' = 4; 'MySQL Flexible' = 6; 'Databricks' = 3; 'Registries' = 7; 'Workspaces' = 12
     'Redis Cache' = 5; 'Event Hubs' = 9; 'Virtual Machine Scale Sets' = 6; 'Managed Identity' = 44; 'Cosmos DB' = 7
 }
 $Prefix = @{ 'Virtual Machines' = 'vm'; 'Disks' = 'disk'; 'Storage Accounts' = 'st'; 'Virtual Networks' = 'vnet'; 'Network Security Groups' = 'nsg'
@@ -52,7 +63,32 @@ $Prefix = @{ 'Virtual Machines' = 'vm'; 'Disks' = 'disk'; 'Storage Accounts' = '
     'Private Endpoint' = 'pep'; 'Network Interface' = 'nic'; 'Load Balancers' = 'lb'; 'Container Registries' = 'cr'; 'Log Analytics' = 'log' }
 
 function New-Value {
-    param([string]$Column, [hashtable]$Ctx, [object[]]$ColumnRules)
+    param([string]$Column, [hashtable]$Ctx, [object[]]$ColumnRules, $Check)
+
+    # A column with a declarative check gets a failing value now and then and a passing one otherwise.
+    if ($Check) {
+        $Fail = Chance 12
+        switch ($Check.op) {
+            'eq' {
+                $Value = [string]$Check.value
+                if ($Value -in 'true', 'false') { $Bad = ($Value -eq 'true'); return $(if ($Fail) { $Bad } else { -not $Bad }) }
+                if ($Fail) { return $Value }
+                if ($Value -eq 'Enabled') { return 'Disabled' }
+                if ($Value -eq 'Disabled') { return 'Enabled' }
+                if ($Value -eq 'None') { return ('nsg-' + $Ctx.Workload + '-' + $Ctx.Env) }
+                return 'Standard'
+            }
+            'ne' { return $(if ($Fail) { $false } else { $true }) }
+            'in' {
+                if ($Fail) { return (Pick @($Check.value)) }
+                $First = [string]@($Check.value)[0]
+                if ($First -like 'TLS*') { return 'TLS 1.2' }
+                if ($First -match '^\d') { return '1.2' }
+                return 'FtpsOnly'
+            }
+            'contains' { return $(if ($Fail) { 'Enabled from all networks' } else { Pick 'Disabled', 'Enabled from selected virtual networks and IP addresses' }) }
+        }
+    }
 
     foreach ($Rule in $ColumnRules) {
         $FlagRate = if ($Rule.op -eq 'any') { 4 } else { 11 }
@@ -115,6 +151,7 @@ function New-Value {
 }
 
 $Total = 0
+$Data = [ordered]@{}
 foreach ($Folder in (Get-ChildItem -Path $ModulesPath -Directory | Sort-Object Name)) {
     $Bag = [ordered]@{}
     foreach ($Module in (Get-ChildItem -Path $Folder.FullName -Filter '*.ps1' | Sort-Object Name)) {
@@ -133,13 +170,18 @@ foreach ($Folder in (Get-ChildItem -Path $ModulesPath -Directory | Sort-Object N
             $Ctx = @{ Sub = $Sub; Region = $Region; Rc = $Rc; Env = $Env; Workload = $Workload; Name = $Name; Rg = $Rg
                 Id = ('/subscriptions/00000000-0000-4000-8000-' + ('{0:d12}' -f ([array]::IndexOf($Subs.n, $Sub) + 1)) + "/resourceGroups/$Rg/providers/Example.Provider/items/$Name") }
             $Row = [ordered]@{}
-            foreach ($Column in $Columns) { $Row[$Column] = New-Value -Column $Column -Ctx $Ctx -ColumnRules @($Meta.Rules | Where-Object { $_.col -eq $Column }) }
+            foreach ($Column in $Columns) { $Row[$Column] = New-Value -Column $Column -Ctx $Ctx -ColumnRules @($Meta.Rules | Where-Object { $_.col -eq $Column }) -Check $ChecksBySheet[$Meta.SheetName + '|' + $Column] }
             $Row
         }
         $Bag[$Module.BaseName] = @($Rows)
         $Total += $Count
     }
-    if ($Bag.Count) { $Bag | ConvertTo-Json -Depth 40 | Out-File (Join-Path $Cache ($Folder.Name + '.json')) }
+    if ($Bag.Count) { $Data[$Folder.Name] = $Bag }
+}
+
+function Write-SampleCache {
+    Get-ChildItem $Cache -Filter '*.json' | Remove-Item -Force
+    foreach ($Name in $Data.Keys) { $Data[$Name] | ConvertTo-Json -Depth 40 | Out-File (Join-Path $Cache ($Name + '.json')) }
 }
 
 # Governance datasets, in the shapes the Advisor, Policy, Defender for Cloud and Subscription jobs return.
@@ -175,12 +217,57 @@ $Pol = 1..36 | ForEach-Object {
 }
 ConvertTo-Json -InputObject @($Pol) -Depth 4 | Out-File (Join-Path $Cache 'Policy.htmlextra')
 
+$Tenant = '00000000-0000-4000-8000-000000000000'
+$ScopeText = "$($Subs.Count) subscriptions, all resource groups - synthetic sample data"
+$Version = '3.6.16-dxc1'
+
 try {
-    $Result = Export-ARIHtmlReport -ReportCache $Cache -File $OutFile -InventoryModulesPath $ModulesPath -Sensitivity $Sensitivity `
-        -TenantName 'Northwind Mobility GmbH (sample data)' -TenantID '00000000-0000-4000-8000-000000000000' -Scope "$($Subs.Count) subscriptions, all resource groups" `
-        -RunBy 'inventory-reader@northwind-mobility.example' -SubscriptionCount $Subs.Count -Duration '00:07:42' -ModuleVersion '3.6.16+dxc.1' -Generated ([datetime]'2026-11-29T09:30:00Z')
-    $Result
+    # ---- The earlier run: its snapshot is the baseline for the drift view ----
+    Write-SampleCache
+    $Before = Get-ARIReportData -ReportCache $Cache -InventoryModulesPath $ModulesPath
+    $BeforeChecks = Invoke-ARIChecks -Sheets $Before
+    $BaselineFile = Join-Path $Work 'Baseline_Snapshot.json'
+    $null = Export-ARISnapshot -File $BaselineFile -Snapshot (New-ARISnapshot -Sheets $Before -Findings $BeforeChecks.Findings -Coverage @() -TenantID $Tenant -Scope $ScopeText -ModuleVersion $Version -Generated ([datetime]'2026-11-01T09:30:00Z'))
+
+    # ---- Four weeks of change ----
+    $Storage = [System.Collections.Generic.List[object]]@($Data['Storage']['StorageAccounts'])
+    foreach ($Row in $Storage[0..3]) { $Row['Secure Transfer Required'] = $false; $Row['Minimum TLS Version'] = 'TLS 1.0' }
+    foreach ($Row in ($Storage | Where-Object { $_['Allow Blob Anonymous Access'] -eq $true } | Select-Object -First 3)) { $Row['Allow Blob Anonymous Access'] = $false }
+    foreach ($i in 1..5) {
+        $Clone = [ordered]@{}; foreach ($Key in $Storage[10].Keys) { $Clone[$Key] = $Storage[10][$Key] }
+        $Clone['Name'] = 'stnwmlakehouseprod0' + $i; $Clone['ID'] = ($Clone['ID'] -replace '[^/]+$', $Clone['Name']); $Clone['Resource Group'] = 'rg-lakehouse-prod-gwc'; $Clone['Allow Storage Account Key Access'] = ($i -le 2)
+        $Storage.Add($Clone)
+    }
+    $Data['Storage']['StorageAccounts'] = @($Storage)
+    $Machines = [System.Collections.Generic.List[object]]@($Data['Compute']['VirtualMachine'])
+    $Machines.RemoveRange(0, 6)
+    foreach ($Row in $Machines[0..7]) { $Row['VM Size'] = 'Standard_D8s_v5' }
+    $Data['Compute']['VirtualMachine'] = @($Machines)
+    $Vaults = @($Data['Security']['Vault'])
+    foreach ($Row in $Vaults[0..2]) { $Row['Public Network Access'] = 'Enabled' }
+    Write-SampleCache
+
+    # ---- Gaps a real run would record ----
+    Initialize-ARICoverage
+    Add-ARICoverageEntry -Status 'Failed' -Area 'Microsoft.Consumption/reservationRecommendations' -Target '00000000-0000-4000-8000-000000000006' -Detail 'HTTP 403: The client does not have authorization to perform action Microsoft.Consumption/reservationRecommendations/read over this scope.'
+    Add-ARICoverageEntry -Status 'Failed' -Area 'Microsoft.Storage/fileServices' -Target '00000000-0000-4000-8000-000000000002 rg-analytics-prod-weu/stnwmanalyticsprod42' -Detail 'HTTP 404: The requested service is not available for this account kind.'
+    Add-ARICoverageEntry -Status 'Partial' -Area 'Processing' -Target 'Network_2' -Detail '2 errors were raised while processing this category; rows or cells may be missing. First: You cannot call a method on a null-valued expression.'
+    Add-ARICoverageEntry -Status 'Partial' -Area 'Policy' -Target '00000000-0000-4000-8000-000000000006' -Detail 'One of the three policy calls failed, so no policy data is reported for this subscription.'
+    Add-ARICoverageEntry -Status 'Skipped by option' -Area 'VM details' -Target 'all subscriptions' -Detail 'VM quotas, VM size details and storage used capacity were not read (-SkipVMDetails).'
+    Add-ARICoverageEntry -Status 'Not requested' -Area 'Tags' -Target 'all resources' -Detail 'Resource tags are read only with -IncludeTags.'
+    Add-ARICoverageEntry -Status 'Not requested' -Area 'Costs' -Target 'all subscriptions' -Detail 'Cost data is read only with -IncludeCosts.'
+
+    # ---- The current run, through the same function Invoke-ARI calls ----
+    $Pattern = Join-Path $OutDir 'ARI_Sample_{kind}_2026-11-29_09_30'
+    $Result = Invoke-ARIDxcOutputs -ReportCache $Cache -NamePattern $Pattern -HtmlReport $true -Snapshot $true -CompareWith $BaselineFile -Sensitivity $Sensitivity -Brand $Brand `
+        -TenantID $Tenant -Scope $ScopeText -RunBy 'inventory-reader@northwind-mobility.example' -SubscriptionCount $Subs.Count -Duration '00:07:42' -ModuleVersion $Version
+    $Manifest = New-ARIEvidenceManifest -Files @($Result.HtmlFile, $Result.SnapshotFile, $Result.DriftFile) -File ($Pattern.Replace('{kind}', 'Manifest') + '.json') `
+        -Run ([ordered]@{ tool = "AzureResourceInventory $Version"; tenantId = $Tenant; scope = $ScopeText; note = 'Synthetic sample data. No Azure tenant was read.' })
+    [PSCustomObject]@{
+        HtmlFile = $Result.HtmlFile; SnapshotFile = $Result.SnapshotFile; DriftFile = $Result.DriftFile; ManifestFile = $Manifest.File
+        Resources = $Result.Resources; Findings = $Result.Findings; Gaps = $Result.Gaps; HtmlSizeKB = [math]::Round((Get-Item $Result.HtmlFile).Length / 1KB)
+    }
 }
 finally {
-    Remove-Item -LiteralPath $Cache -Recurse -Force
+    Remove-Item -LiteralPath $Work -Recurse -Force
 }
