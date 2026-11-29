@@ -49,7 +49,9 @@ function Build-ARICacheFiles {
                             Add-ARICoverageEntry -Status 'Partial' -Area 'Processing' -Target $NewJobName -Detail ([string]$JobErrors.Count + ' errors were raised while processing this category; rows or cells may be missing. First: ' + [string]$JobErrors[0])
                         }
                 }
-            $TempJob = Receive-Job -Name $Job
+            # DXC fork: the errors of a job are shown, and were recorded above, but do not end the run, also not for
+            # an operator or a pipeline whose session stops on every error (the pwsh shell of GitHub Actions does).
+            $TempJob = Receive-Job -Name $Job -ErrorAction Continue
             if (![string]::IsNullOrEmpty($TempJob.values))
                 {
                     $JobJSONName = ($NewJobName+'.json')

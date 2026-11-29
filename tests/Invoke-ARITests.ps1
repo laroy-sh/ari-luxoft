@@ -388,7 +388,14 @@ Test-Case 'a processing job that raises errors becomes a collection gap' {
     $Deadline = (Get-Date).AddSeconds(120)
     # Get-Job -Name does not match thread jobs by wildcard, so the name is filtered here.
     while (@(Get-Job | Where-Object { $_.Name -like 'ResourceJob_Test*' -and $_.State -in 'NotStarted', 'Running' }).Count -gt 0 -and (Get-Date) -lt $Deadline) { Start-Sleep -Milliseconds 100 }
-    Build-ARICacheFiles -DefaultPath $Folder -JobNames @('ResourceJob_TestOk', 'ResourceJob_TestPartial', 'ResourceJob_TestFailed') 2>$null
+    # Run under a session-wide 'Stop', which is what the pwsh shell of GitHub Actions sets: a job that raised
+    # errors must still not end the run.
+    $Saved = $Global:ErrorActionPreference
+    try {
+        $Global:ErrorActionPreference = 'Stop'
+        Build-ARICacheFiles -DefaultPath $Folder -JobNames @('ResourceJob_TestOk', 'ResourceJob_TestPartial', 'ResourceJob_TestFailed') 2>$null
+    }
+    finally { $Global:ErrorActionPreference = $Saved }
     Assert-True (Test-Path (Join-Path $Folder 'ReportCache' 'TestOk.json')) 'cache written for the good job'
     Assert-True (Test-Path (Join-Path $Folder 'ReportCache' 'TestPartial.json')) 'cache written for the partial job'
     $Entries = @(Get-ARICoverage)

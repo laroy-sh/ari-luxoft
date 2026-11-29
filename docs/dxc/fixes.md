@@ -121,6 +121,6 @@ These were not findings of the review. They turned up while the fork was being b
 
 A Resource Graph query that failed twice, once asking for a thousand rows and once for a hundred, left an empty result and no trace outside the debug stream. It is now recorded as a collection gap, and it no longer aborts the run for an operator whose session is set to stop on every error.
 
-A processing job that failed, or that raised errors while still returning rows, was indistinguishable from a successful one. Both now appear as collection gaps, with the reason, for process jobs and for thread jobs.
+A processing job that failed, or that raised errors while still returning rows, was indistinguishable from a successful one. Both now appear as collection gaps, with the reason, for process jobs and for thread jobs. Collecting the output of a job that had raised errors also ended the whole run when the session was set to stop on every error, which is the default of the PowerShell step in GitHub Actions; the first CI run of the fork found that, and the errors are now shown without ending the run.
 
 The evidence manifest function refused a list of files that contained an empty entry, which is what `Invoke-ARI` passes whenever an optional output was not produced. The test suite found this before any run did.
