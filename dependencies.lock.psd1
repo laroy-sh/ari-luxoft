@@ -1,7 +1,7 @@
 # Pinned dependencies of the Luxoft fork of Azure Resource Inventory.
 #
-# These are the versions that were current on the PowerShell Gallery on 2026-11-29. They were recorded from the
-# gallery listing; no run against a live tenant has been made with exactly this set yet. Change a version here
+# These are the versions that were current on the PowerShell Gallery on 2026-11-29. The CI workflow installs
+# them and runs the simulated run with them; no run against a live tenant has been made with this set yet. Change a version here
 # only together with a test run, and commit both.
 #
 # tools/Install-ARIDependencies.ps1 installs exactly these versions. Invoke-ARI warns when a different version

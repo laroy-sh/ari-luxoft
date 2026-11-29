@@ -7,8 +7,8 @@ Uses Install-PSResource with an exact version for each module, from the reposito
 the one given with -Repository (an internal feed that mirrors the reviewed packages is the intended source).
 On Windows it then reports the Authenticode status of each installed module manifest.
 
-This script has not been run in the environment the fork was prepared in, because the PowerShell Gallery was
-not reachable from there. Try it on a test machine first.
+The CI workflow runs this script against the PowerShell Gallery on Linux, Windows and macOS. It has not been
+run against an internal repository.
 
 .EXAMPLE
 pwsh ./tools/Install-ARIDependencies.ps1 -Repository LuxoftInternal -SkipOptional

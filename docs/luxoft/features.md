@@ -131,7 +131,7 @@ The signature is a detached CMS signature in a `.p7s` file next to the manifest,
 
 `dependencies.lock.psd1` records one exact version for each of the six Az modules and for ImportExcel. `tools/Install-ARIDependencies.ps1` installs exactly those versions, from the PowerShell Gallery or from the repository given with `-Repository`. `Invoke-ARI` warns at the start when a loaded module differs from the lock file, and the manifest records what was actually loaded, so a report can be traced to the code that produced it.
 
-The versions were recorded from the gallery on 29 November 2026. They have not been run together against a tenant. Treat the lock file as a starting point: after the first successful supervised run, commit the versions that run used.
+The versions were recorded from the gallery on 29 November 2026. They install together and run together in the simulated run on Linux, Windows and macOS; they have not been run against a tenant. After the first successful supervised run, commit the versions that run used.
 
 ### Releases
 

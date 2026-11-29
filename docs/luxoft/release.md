@@ -35,7 +35,7 @@ Finally, do a supervised run against a test subscription, with the workbook and 
 
 `dependencies.lock.psd1` pins the six Az modules and ImportExcel. To move to newer versions, install them on a test machine, do a supervised run, and commit the lock file together with a note of that run. `Invoke-ARI` warns when the loaded versions differ from the lock file and records the loaded versions in the manifest of every run.
 
-For anything beyond a personal workstation, mirror the pinned packages into an internal PowerShell repository and install from there with `tools/Install-ARIDependencies.ps1 -Repository <name>`. That removes the PowerShell Gallery from the path between a reviewed version and a running one. The install script has not been run where the fork was built, because the gallery was not reachable from there.
+For anything beyond a personal workstation, mirror the pinned packages into an internal PowerShell repository and install from there with `tools/Install-ARIDependencies.ps1 -Repository <name>`. That removes the PowerShell Gallery from the path between a reviewed version and a running one. The install script has been run against the PowerShell Gallery on Linux, Windows and macOS, and not yet against an internal repository.
 
 ## Building a release
 
