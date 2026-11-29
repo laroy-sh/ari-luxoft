@@ -296,7 +296,7 @@ function Export-ARIHtmlReport {
     }
     $Logo = 'data:image/svg+xml;base64,' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $Root 'assets' $BrandSet.Logo)))
 
-    $Html = $Template.Replace('/*__ARI_FONT_FACES__*/', $FontCss.ToString()).Replace('__ARI_LOGO__', $Logo).Replace('__ARI_LOGO_ALT__', [System.Net.WebUtility]::HtmlEncode($BrandSet.Alt)).Replace('__ARI_TITLE__', [System.Net.WebUtility]::HtmlEncode("$Title - $Sensitivity")).Replace('__ARI_DATA__', $Json)
+    $Html = $Template.Replace('/*__ARI_FONT_FACES__*/', $FontCss.ToString()).Replace('__ARI_LOGO__', $Logo).Replace('__ARI_LOGO_ALT__', [System.Net.WebUtility]::HtmlEncode($BrandSet.Alt)).Replace('__ARI_TITLE__', [System.Net.WebUtility]::HtmlEncode($(if ($Sensitivity) { "$Title - $Sensitivity" } else { $Title }))).Replace('__ARI_DATA__', $Json)
 
     $Sha = [System.Security.Cryptography.SHA256]::Create()
     $Hash = { param($Text) "'sha256-" + [Convert]::ToBase64String($Sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) + "'" }
