@@ -18,7 +18,7 @@ brew install ari-luxoft
 ari-luxoft
 ```
 
-The formula is `Formula/ari-luxoft.rb` in this repository, which is why the tap command names the repository's address. It installs PowerShell as a dependency, puts a copy of the module under Homebrew's own folder, and adds the command `ari-luxoft`. The formula names one commit of this repository and not a branch, so what gets installed is a version someone chose; `brew upgrade` brings a newer one only after the formula has been changed to name it. `brew install --HEAD ari-luxoft` installs the current main branch instead, for trying something that is not released yet.
+The formula is `Formula/ari-luxoft.rb` in this repository, which is why the tap command names the repository's address. It installs PowerShell as a dependency, puts a copy of the module under Homebrew's own folder, and adds the command `ari-luxoft`. Homebrew's PowerShell is built on Homebrew's .NET, so on a Mac that has neither, the installation brings both, about 900 MB together; in the CI run that was .NET 11.0.100 and PowerShell 7.7.0. The command always uses Homebrew's PowerShell, also on a Mac that has Microsoft's package installed as well. The formula names one commit of this repository and not a branch, so what gets installed is a version someone chose; `brew upgrade` brings a newer one only after the formula has been changed to name it. `brew install --HEAD ari-luxoft` installs the current main branch instead, for trying something that is not released yet.
 
 A command installed this way is not subject to the approval described below, because Homebrew fetches the source and does not mark it as a download.
 
