@@ -9,7 +9,7 @@ that is tested is the one in the checkout. Scoop then does what it does for a us
 the commit the manifest names from GitHub, compares its hash, installs PowerShell as a dependency, and creates
 the command and the Start menu entry. The checks are: the files are there in the version of the manifest, none
 carries the download mark, the command reports its version from PowerShell and from the classic command prompt,
-it returns the exit code of the guided run, and after the uninstallation the folder, the command and the Start
+it returns the exit code of the guided run, also when it is started with the PowerShell Scoop installed, and after the uninstallation the folder, the command and the Start
 menu entry are gone.
 
 The script needs Scoop and git. It is meant for the CI workflow and for a test machine, and it stops without
@@ -84,6 +84,14 @@ if ($Command) {
     Confirm-That ($LASTEXITCODE -eq 2 -and ($Out -join ' ') -like '*neither a tenant ID nor a domain name*') 'it passes arguments with spaces on and returns the exit code of the guided run'
     $Out = & $env:ComSpec /d /c 'ari-luxoft -Version'
     Confirm-That ($LASTEXITCODE -eq 0 -and [string]$Out -eq "ari-luxoft $($Manifest.version)") "from the command prompt it reports its version: $Out"
+    # On a machine that has another PowerShell 7 earlier in PATH the starts above used that one. This start
+    # names the PowerShell Scoop installed, which is the one a machine without another would use.
+    $env:ARI_LUXOFT_PWSH = Join-Path $ScoopRoot 'apps' 'pwsh' 'current' 'pwsh.exe'
+    try {
+        $Out = ari-luxoft -TenantID 'not a tenant' -NonInteractive
+        Confirm-That ($LASTEXITCODE -eq 2 -and ($Out -join ' ') -like '*neither a tenant ID nor a domain name*') 'started with the PowerShell that Scoop installed, it behaves the same'
+    }
+    finally { Remove-Item Env:ARI_LUXOFT_PWSH -ErrorAction SilentlyContinue }
 }
 
 Write-Host 'Removal'
