@@ -46,6 +46,8 @@ function Confirm-That {
     if ($Condition) { Write-Host ('  ok    ' + $What) } else { $Failures.Add($What); Write-Host ('  FAIL  ' + $What) -ForegroundColor Red }
 }
 
+# Scoop accepts addresses only, so a folder is handed over as a file address.
+if (Test-Path -LiteralPath $BucketSource -PathType Container) { $BucketSource = ([System.Uri](Resolve-Path -LiteralPath $BucketSource).Path).AbsoluteUri }
 Write-Host "Bucket from $BucketSource"
 scoop bucket add $Bucket $BucketSource
 Confirm-That (Test-Path -LiteralPath (Join-Path $ScoopRoot 'buckets' $Bucket 'bucket' 'ari-luxoft.json')) 'Scoop cloned the bucket and it holds the manifest'
