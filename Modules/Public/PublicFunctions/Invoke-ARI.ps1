@@ -443,7 +443,7 @@ Function Invoke-ARI {
         # Luxoft fork: findings, snapshot, drift and the HTML report read the same cache files as the Excel report,
         # so they have to be produced before the cache is cleared
         $LuxoftVersion = Get-ARIForkVersion -Module $MyInvocation.MyCommand.Module
-        $LuxoftScope = ([string]@($Subscriptions).Count + ' subscriptions')
+        $LuxoftScope = ([string]@($Subscriptions).Count + $(if (@($Subscriptions).Count -eq 1) { ' subscription' } else { ' subscriptions' }))
         if ($ManagementGroup) { $LuxoftScope += (', management group ' + ($ManagementGroup -join ', ')) }
         if ($ResourceGroup) { $LuxoftScope += (', resource groups ' + ($ResourceGroup -join ', ')) }
         if ($TagKey -or $TagValue) { $LuxoftScope += (', tag filter ' + (@($TagKey) -join ', ') + ' ' + (@($TagValue) -join ', ')).TrimEnd() }
