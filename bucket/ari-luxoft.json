@@ -1,0 +1,29 @@
+{
+    "version": "3.6.16-luxoft1",
+    "description": "Azure Resource Inventory, Luxoft fork: HTML report, drift, checks, manifest",
+    "homepage": "https://github.com/laroy-sh/ari-luxoft",
+    "license": "MIT",
+    "depends": "pwsh",
+    "url": "https://github.com/laroy-sh/ari-luxoft/archive/84183616a09ecb01c85f4ac27c42dc70e3d3b032.zip",
+    "hash": "1770048e867c35970e40b315ffaaeed20d1d900983087076210fd87d31294590",
+    "extract_dir": "ari-luxoft-84183616a09ecb01c85f4ac27c42dc70e3d3b032",
+    "bin": [
+        [
+            "app\\windows\\ari-luxoft.cmd",
+            "ari-luxoft"
+        ]
+    ],
+    "shortcuts": [
+        [
+            "app\\windows\\ari-luxoft-window.cmd",
+            "ARI Luxoft",
+            "",
+            "app\\windows\\AppIcon.ico"
+        ]
+    ],
+    "notes": [
+        "Start a guided run with: ari-luxoft",
+        "The first run offers to install the Az modules the inventory needs, for your user, in the versions pinned in dependencies.lock.psd1, from the PowerShell Gallery.",
+        "Reports are written to AzureResourceInventory in your user profile."
+    ]
+}

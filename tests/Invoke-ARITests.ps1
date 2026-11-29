@@ -975,6 +975,22 @@ Test-Case 'Windows package: the launcher starts the guided run from a folder wit
     }
 }
 
+Test-Case 'Scoop manifest: pins one commit with its hash and carries the version of the module' {
+    $Scoop = [System.IO.File]::ReadAllText((Join-Path $RepoRoot 'bucket' 'ari-luxoft.json')) | ConvertFrom-Json
+    Assert-Equal ($Manifest.ModuleVersion + '-' + $Manifest.PrivateData.PSData.Prerelease) ([string]$Scoop.version) 'raise the version in the Scoop manifest together with the module manifest'
+    $Url = [regex]::Match([string]$Scoop.url, '^https://github\.com/laroy-sh/ari-luxoft/archive/([0-9a-f]{40})\.zip$')
+    Assert-True $Url.Success 'the manifest names the archive of one full commit hash of this repository, not a branch'
+    Assert-Equal ('ari-luxoft-' + $Url.Groups[1].Value) ([string]$Scoop.extract_dir) 'the folder taken from the archive is the one of that commit'
+    Assert-True ([string]$Scoop.hash -match '^[0-9a-f]{64}$') 'the archive is checked against a SHA-256 hash'
+    Assert-Equal 'pwsh' ([string]$Scoop.depends) 'PowerShell comes as a dependency'
+    $Names = @($Scoop.PSObject.Properties.Name)
+    Assert-True (@($Names | Where-Object { $_ -in 'pre_install', 'post_install', 'installer', 'uninstaller', 'pre_uninstall', 'post_uninstall', 'psmodule', 'env_set', 'env_add_path', 'persist' }).Count -eq 0) 'the manifest runs no script and changes no environment'
+    Assert-Equal 'ari-luxoft' ([string]$Scoop.bin[0][1]) 'the command is ari-luxoft'
+    foreach ($Relative in [string]$Scoop.bin[0][0], [string]$Scoop.shortcuts[0][0], [string]$Scoop.shortcuts[0][3]) {
+        Assert-True (Test-Path -LiteralPath (Join-Path $RepoRoot ($Relative -replace '\\', '/'))) "the manifest names $Relative, and the repository has it"
+    }
+}
+
 Write-Host ''
 $Failed = @($Script:Results | Where-Object { -not $_.Passed })
 $Total = ($Script:Results | Measure-Object -Property Seconds -Sum).Sum
