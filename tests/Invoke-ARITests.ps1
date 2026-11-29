@@ -887,6 +887,19 @@ Test-Case 'Mac app: the launcher writes a correctly quoted command file and says
     finally { Remove-Item Env:ARI_LUXOFT_DRYRUN, Env:ARI_LUXOFT_SUPPORT, Env:ARI_LUXOFT_PWSH -ErrorAction SilentlyContinue }
 }
 
+Test-Case 'Homebrew formula: pins one commit and carries the version of the module' {
+    $Formula = [System.IO.File]::ReadAllText((Join-Path $RepoRoot 'Formula' 'ari-luxoft.rb'))
+    $Version = [regex]::Match($Formula, '(?m)^\s*version "([^"]+)"').Groups[1].Value
+    Assert-Equal ($Manifest.ModuleVersion + '-' + $Manifest.PrivateData.PSData.Prerelease) $Version 'raise the version in the formula together with the module manifest'
+    Assert-True ($Formula -match 'revision: "[0-9a-f]{40}"') 'the stable version names a full commit hash'
+    Assert-True ($Formula -notmatch '(?m)^\s*url "[^"]*"\s*,\s*branch:') 'the stable version does not follow a branch'
+    Assert-True ($Formula -match 'depends_on "powershell"') 'PowerShell comes as a dependency'
+    foreach ($Path in 'AzureResourceInventory.psd1', 'AzureResourceInventory.psm1', 'dependencies.lock.psd1', 'Modules', 'LICENSE', 'tools/Install-ARIDependencies.ps1', 'app/Start-ARILuxoft.ps1') {
+        Assert-True ($Formula.Contains('"' + $Path + '"')) "the formula installs $Path"
+        Assert-True (Test-Path -LiteralPath (Join-Path $RepoRoot $Path)) "and $Path exists"
+    }
+}
+
 Write-Host ''
 $Failed = @($Script:Results | Where-Object { -not $_.Passed })
 $Total = ($Script:Results | Measure-Object -Property Seconds -Sum).Sum
