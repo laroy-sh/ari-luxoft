@@ -1,7 +1,7 @@
-# Continuous integration for the DXC Luxoft fork.
+# Continuous integration for the Luxoft fork.
 # Runs the dependency-free test suite on Linux and Windows and lints the files the fork owns.
 # No Azure sign-in, no secrets, no module downloads: the token is read-only and nothing is installed.
-name: DXC fork CI
+name: Luxoft fork CI
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dxc-ci-${{ github.ref }}
+  group: luxoft-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

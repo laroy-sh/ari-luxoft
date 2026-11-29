@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Run snapshots and run-to-run drift for the DXC Luxoft fork.
+Run snapshots and run-to-run drift for the Luxoft fork.
 
 .DESCRIPTION
 Export-ARISnapshot writes the inventory of a run as one JSON file: the sheets as they appear in the report,
@@ -10,7 +10,7 @@ and reports what was added, removed or changed since, and which findings are new
 A snapshot holds the whole inventory. It needs the same handling as the report itself.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function New-ARISnapshot {

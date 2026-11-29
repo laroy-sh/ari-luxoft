@@ -40,7 +40,7 @@ function Start-ARIExtraJobs {
     $ARIModule = Join-Path $MyInvocation.MyCommand.Module.ModuleBase 'AzureResourceInventory.psd1'
     #$ARIModule = 'C:\usr\src\PSModules\AzureResourceInventory\AzureResourceInventory'
 
-    # DXC fork (F-09): a commented-out Visio job that downloaded a script and ran it was removed from this place.
+    # Luxoft fork (F-09): a commented-out Visio job that downloaded a script and ran it was removed from this place.
 
     <######################################################### DRAW IO DIAGRAM JOB ######################################################################>
 

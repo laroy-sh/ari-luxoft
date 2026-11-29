@@ -16,7 +16,7 @@ on:
         required: false
         default: 'TestInventory'
 
-# DXC fork (F-08): the token this sample gets is read-only.
+# Luxoft fork (F-08): the token this sample gets is read-only.
 permissions:
   contents: read
 
@@ -33,7 +33,7 @@ jobs:
           echo "Azure login simulated for local testing"
 
       # For local testing with act, we'll simulate the module installation and ARI execution
-      # DXC fork (F-08): workflow inputs reach the script as environment variables. Written into the script text
+      # Luxoft fork (F-08): workflow inputs reach the script as environment variables. Written into the script text
       # with ${{ }} they were expanded before the shell parsed the line, so an input could add commands.
       - name: Simulate ARI Installation and Run
         shell: bash

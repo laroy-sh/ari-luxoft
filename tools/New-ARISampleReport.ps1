@@ -3,7 +3,7 @@
 Renders the fork's outputs from synthetic data, with no Azure sign-in and no Az modules.
 
 .DESCRIPTION
-Development aid for the DXC Luxoft fork. It reads the real inventory modules for their sheet names and columns
+Development aid for the Luxoft fork. It reads the real inventory modules for their sheet names and columns
 and the real checks file, fills a temporary report cache with invented rows in the shape the processing phase
 writes, and runs the same code path as Invoke-ARI -HtmlReport -Snapshot -CompareWith: checks, snapshot, drift,
 HTML report and evidence manifest. A second, slightly different data set serves as the earlier run, so the
@@ -18,16 +18,14 @@ param(
     [int]$Seed = 20261129,
     # Multiplies the row counts, to try the report at the size of a large estate
     [int]$Scale = 1,
-    [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
-    [string]$Sensitivity = 'DXC Internal',
-    [ValidateSet('DXC Luxoft', 'DXC')]
-    [string]$Brand = 'DXC Luxoft'
+    [ValidateSet('', 'Public', 'Internal', 'Confidential', 'Restricted')]
+    [string]$Sensitivity = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 . (Join-Path $RepoRoot 'Modules' 'Private' '3.ReportingFunctions' 'Export-ARIHtmlReport.ps1')
-Get-ChildItem (Join-Path $RepoRoot 'Modules' 'Private' '5.DxcFunctions') -Filter '*.ps1' | ForEach-Object { . $_.FullName }
+Get-ChildItem (Join-Path $RepoRoot 'Modules' 'Private' '5.LuxoftFunctions') -Filter '*.ps1' | ForEach-Object { . $_.FullName }
 $ModulesPath = Join-Path $RepoRoot 'Modules' 'Public' 'InventoryModules'
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ('ari-sample-' + [guid]::NewGuid().ToString('N'))
 $Cache = Join-Path $Work 'ReportCache'
@@ -219,7 +217,7 @@ ConvertTo-Json -InputObject @($Pol) -Depth 4 | Out-File (Join-Path $Cache 'Polic
 
 $Tenant = '00000000-0000-4000-8000-000000000000'
 $ScopeText = "$($Subs.Count) subscriptions, all resource groups - synthetic sample data"
-$Version = '3.6.16-dxc1'
+$Version = '3.6.16-luxoft1'
 
 try {
     # ---- The earlier run: its snapshot is the baseline for the drift view ----
@@ -259,7 +257,7 @@ try {
 
     # ---- The current run, through the same function Invoke-ARI calls ----
     $Pattern = Join-Path $OutDir 'ARI_Sample_{kind}_2026-11-29_09_30'
-    $Result = Invoke-ARIDxcOutputs -ReportCache $Cache -NamePattern $Pattern -HtmlReport $true -Snapshot $true -CompareWith $BaselineFile -Sensitivity $Sensitivity -Brand $Brand `
+    $Result = Invoke-ARILuxoftOutputs -ReportCache $Cache -NamePattern $Pattern -HtmlReport $true -Snapshot $true -CompareWith $BaselineFile -Sensitivity $Sensitivity `
         -TenantID $Tenant -Scope $ScopeText -RunBy 'inventory-reader@northwind-mobility.example' -SubscriptionCount $Subs.Count -Duration '00:07:42' -ModuleVersion $Version
     $Manifest = New-ARIEvidenceManifest -Files @($Result.HtmlFile, $Result.SnapshotFile, $Result.DriftFile) -File ($Pattern.Replace('{kind}', 'Manifest') + '.json') `
         -Run ([ordered]@{ tool = "AzureResourceInventory $Version"; tenantId = $Tenant; scope = $ScopeText; note = 'Synthetic sample data. No Azure tenant was read.' })

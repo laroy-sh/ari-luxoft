@@ -30,7 +30,7 @@ CompanyName = 'Claudio Merola'
 Copyright = '(c) Claudio Merola. All rights reserved.'
 
 # Description of the functionality provided by this module
-Description = 'Azure Resource Inventory, DXC Luxoft fork. Inventory of Azure resources as an Excel workbook and a self-contained HTML report, with checks, run snapshots, drift and an evidence manifest. Based on microsoft/ARI.'
+Description = 'Azure Resource Inventory, Luxoft fork. Inventory of Azure resources as an Excel workbook and a self-contained HTML report, with checks, run snapshots, drift and an evidence manifest. Based on microsoft/ARI.'
 
 # Minimum version of the PowerShell engine required by this module
 PowerShellVersion = '7.0'
@@ -51,7 +51,7 @@ PowerShellVersion = '7.0'
 # ProcessorArchitecture = ''
 
 # Modules that must be imported into the global environment prior to importing this module
-# DXC fork: ImportExcel is needed for the Excel workbook only and is checked when a run asks for one, so that
+# Luxoft fork: ImportExcel is needed for the Excel workbook only and is checked when a run asks for one, so that
 # a run with -SkipExcel does not need it. The versions the fork is pinned to are in dependencies.lock.psd1.
 RequiredModules = @('Az.Accounts','Az.ResourceGraph','Az.Storage','Az.Compute','Az.Monitor','Az.CostManagement')
 
@@ -92,7 +92,7 @@ FunctionsToExport = @(
             'Invoke-ARI',
             'Invoke-AzureRAMPInventory',
 
-            #DXC fork: checking a manifest and comparing two snapshots after a run
+            #Luxoft fork: checking a manifest and comparing two snapshots after a run
             'Test-ARIEvidenceManifest',
             'Compare-ARISnapshot'
 )
@@ -136,8 +136,8 @@ PrivateData = @{
         # ReleaseNotes = ''
 
         # Prerelease string of this module
-        # DXC fork: marks every build of the fork, for example 3.6.16-dxc1
-        Prerelease = 'dxc1'
+        # Luxoft fork: marks every build of the fork, for example 3.6.16-luxoft1
+        Prerelease = 'luxoft1'
 
         # Flag to indicate whether the module requires explicit user acceptance for install/update/save
         # RequireLicenseAcceptance = $false

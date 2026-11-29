@@ -1,4 +1,4 @@
-# What the DXC Luxoft fork adds
+# What the Luxoft fork adds
 
 This document describes the HTML report and the five additions of the fork, with the commands to use them and the limits of each. The security fixes are described in [fixes.md](fixes.md).
 
@@ -13,15 +13,15 @@ Invoke-ARI -TenantID <tenant-id> -HtmlReport
 # In place of the Excel workbook
 Invoke-ARI -TenantID <tenant-id> -SkipExcel
 
-# Parent brand and a different label
-Invoke-ARI -TenantID <tenant-id> -SkipExcel -HtmlBrand 'DXC' -HtmlSensitivity 'DXC Internal'
+# With a classification label
+Invoke-ARI -TenantID <tenant-id> -SkipExcel -HtmlSensitivity 'Confidential'
 ```
 
 The report is one file. It needs no web server and no network: open it from disk, from a share or from a mail attachment. It contains one sheet for every inventory module that returned rows, with the same name and the same columns in the same order as the Excel report, plus the governance datasets (Advisor, Defender for Cloud, Policy, Subscriptions, Quota usage) when the run collected them, plus up to three sheets the fork derives: Findings, Collection gaps and Changes.
 
 On each sheet the filter box narrows all sheets at once, column headers sort, "Flagged only" keeps the rows with a finding, and the two CSV buttons copy or download what is currently shown. Selecting a row opens a panel with every field of the resource. Sheets and the overview have their own address in the URL fragment, so a link such as `Inventory_Report_....html#storage-accounts` opens on that sheet.
 
-The label printed top right and in the footer is one of DXC Public, DXC Internal, DXC Confidential and DXC Restricted. The default is DXC Confidential, because an inventory is reconnaissance-grade material.
+By default the report prints no classification label. `-HtmlSensitivity` adds one, top right and in the footer: Public, Internal, Confidential or Restricted. An inventory is reconnaissance-grade material whatever the label says, so handle the file the way the owner of the tenant classifies it.
 
 Size is governed by the number of rows. A synthetic report with 24,358 rows across 61 sheets is 10.5 MB and opens in about half a second in headless Chrome. An estate ten times that size has not been tried.
 
@@ -50,7 +50,7 @@ A resource that disappears from the inventory has not necessarily been deleted. 
 
 ## 2. Checks mapped to control frameworks
 
-The checks live in one file, `Modules/Private/5.DxcFunctions/Data/checks.json`. Each check names a sheet, a column, a comparison and a value. A row that matches becomes a finding.
+The checks live in one file, `Modules/Private/5.LuxoftFunctions/Data/checks.json`. Each check names a sheet, a column, a comparison and a value. A row that matches becomes a finding.
 
 ```json
 {

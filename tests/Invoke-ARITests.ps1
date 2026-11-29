@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Test suite of the DXC Luxoft fork of Azure Resource Inventory.
+Test suite of the Luxoft fork of Azure Resource Inventory.
 
 .DESCRIPTION
 Needs PowerShell 7.4 or later and nothing else: no Pester, no Az modules, no ImportExcel, no network, no Azure
@@ -139,7 +139,7 @@ Test-Case 'loader finds the Modules folder and loads the public and the fork fun
 }
 Test-Case 'Invoke-ARI has the parameters the fork documents' {
     $Parameters = (Get-Command Invoke-ARI).Parameters
-    foreach ($Name in 'HtmlReport', 'HtmlSensitivity', 'HtmlBrand', 'SkipExcel', 'Snapshot', 'CompareWith', 'DriftIgnoreColumns', 'ChecksFile', 'SkipManifest', 'ManifestCertificate', 'NoAutoUpdate') {
+    foreach ($Name in 'HtmlReport', 'HtmlSensitivity', 'SkipExcel', 'Snapshot', 'CompareWith', 'DriftIgnoreColumns', 'ChecksFile', 'SkipManifest', 'ManifestCertificate', 'NoAutoUpdate') {
         Assert-True $Parameters.ContainsKey($Name) "parameter -$Name exists"
     }
     Assert-True ($Parameters['SkipExcel'].Aliases -contains 'NoExcel') 'alias -NoExcel'
@@ -151,7 +151,7 @@ Test-Case 'manifest does not require ImportExcel and exports no wildcards' {
     Assert-True (@($Manifest.FunctionsToExport) -notcontains '*') 'functions are listed'
     Assert-Equal 0 @($Manifest.CmdletsToExport).Count 'no cmdlets exported'
     Assert-Equal 0 @($Manifest.VariablesToExport).Count 'no variables exported'
-    Assert-True ($Manifest.PrivateData.PSData.Prerelease -like 'dxc*') 'prerelease label marks the fork'
+    Assert-True ($Manifest.PrivateData.PSData.Prerelease -like 'luxoft*') 'prerelease label marks the fork'
     foreach ($Name in $Manifest.FunctionsToExport) { Assert-True (Get-Command -Name $Name -Module $Module.Name -ErrorAction SilentlyContinue) "exported function $Name exists" }
 }
 Test-Case 'every required module is pinned in dependencies.lock.psd1' {
@@ -420,7 +420,7 @@ Test-Case 'every inventory module yields a sheet name and columns without being 
         if (-not $Script:ModuleMeta.ContainsKey($Meta.SheetName)) { $Script:ModuleMeta[$Meta.SheetName] = $Meta }
     }
 }
-$ChecksPath = Join-Path $ModulesRoot 'Private' '5.DxcFunctions' 'Data' 'checks.json'
+$ChecksPath = Join-Path $ModulesRoot 'Private' '5.LuxoftFunctions' 'Data' 'checks.json'
 Test-Case 'checks file is well formed and every check points at a real sheet and column' {
     $Document = Get-ARIChecks
     Assert-Equal 'ari-checks/1' $Document.schema
@@ -478,7 +478,7 @@ function Get-FirstRun {
     $ModuleRows = New-StorageCache -Folder $Cache
     Initialize-ARICoverage
     Add-ARICoverageEntry -Status 'Failed' -Area 'Microsoft.Compute/skus' -Target $TestSubscription -Detail '<b>HTTP 403</b>'
-    $Result = Invoke-ARIDxcOutputs -ReportCache $Cache -NamePattern (Join-Path $Folder 'Test_{kind}_run1') -HtmlReport $true -Snapshot $true `
+    $Result = Invoke-ARILuxoftOutputs -ReportCache $Cache -NamePattern (Join-Path $Folder 'Test_{kind}_run1') -HtmlReport $true -Snapshot $true `
         -TenantID 'tenant-1' -Scope '<script>window.__ari_pwned=5</script>' -RunBy 'tester' -SubscriptionCount 1 -Duration '00:00:01' -ModuleVersion '0.0.0-test'
     $Script:Run1 = [PSCustomObject]@{ Folder = $Folder; Cache = $Cache; Result = $Result; ModuleRows = $ModuleRows }
     return $Script:Run1
@@ -528,20 +528,26 @@ Test-Case 'HTML report: hostile values stay data, policy and structure are intac
     Assert-True ($Flat.Contains('HYPERLINK')) 'the formula payload is kept as text, unchanged'
     Assert-True (@($Parsed.sheets | Where-Object { $_.name -eq 'Findings' }).Count -eq 1) 'the Findings sheet is present'
     Assert-True (@($Parsed.sheets | Where-Object { $_.name -eq 'Collection gaps' }).Count -eq 1) 'the Collection gaps sheet is present'
-    Assert-True ($Html -match 'DXC Confidential') 'sensitivity label'
+    # No label was asked for, so none is printed, and the report names no company in its text.
+    Assert-Equal '' ([string]$Parsed.meta.sensitivity) 'no sensitivity label by default'
+    Assert-Equal 'Luxoft / Cloud inventory' $Parsed.meta.eyebrow 'the eyebrow says Luxoft'
+    Assert-True ($Parsed.meta.tool -like '*Luxoft HTML report') 'the footer says Luxoft'
+    Assert-True (-not $Parsed.meta.PSObject.Properties['copyright']) 'no copyright line'
+    $Visible = $Html -replace '(?s)<img class="logo"[^>]*>', '' -replace '(?s)@font-face\s*\{.*?\}', ''
+    Assert-True ($Visible -cnotmatch 'DXC') 'apart from the logo, the file does not contain the text DXC'
 }
-Test-Case 'HTML report: both brands and all sensitivity labels render, others are refused' {
-    $Folder = New-TestFolder 'brands'
-    foreach ($Brand in 'DXC Luxoft', 'DXC') {
-        $File = Join-Path $Folder ($Brand.Replace(' ', '') + '.html')
-        $null = Export-ARIHtmlReport -File $File -ReportCache (Get-FirstRun).Cache -Brand $Brand -Sensitivity 'DXC Internal' -TenantID 't' -SubscriptionCount 1
+Test-Case 'HTML report: the optional label is printed when asked for, other values are refused' {
+    $Folder = New-TestFolder 'labels'
+    foreach ($Label in 'Public', 'Internal', 'Confidential', 'Restricted') {
+        $File = Join-Path $Folder ($Label + '.html')
+        $null = Export-ARIHtmlReport -File $File -ReportCache (Get-FirstRun).Cache -Sensitivity $Label -TenantID 't' -SubscriptionCount 1
         $Html = [System.IO.File]::ReadAllText($File)
-        Assert-True ($Html.Length -gt 100000) "$Brand report written"
-        Assert-True ($Html -match 'DXC Internal') 'label'
+        Assert-True ($Html.Length -gt 100000) "report with label $Label written"
+        Assert-True ($Html.Contains('"sensitivity":"' + $Label + '"')) 'the label is in the report data'
         Assert-True ($Html -notmatch '__ARI_[A-Z_]+__') 'no template placeholder left'
     }
-    Assert-Throws { Export-ARIHtmlReport -File (Join-Path $Folder 'x.html') -ReportCache (Get-FirstRun).Cache -Brand 'Contoso' } '*'
     Assert-Throws { Export-ARIHtmlReport -File (Join-Path $Folder 'x.html') -ReportCache (Get-FirstRun).Cache -Sensitivity 'Secret' } '*'
+    Assert-True (-not (Get-Command Export-ARIHtmlReport).Parameters.ContainsKey('Brand')) 'there is one brand and no switch for it'
 }
 Test-Case 'drift: added, removed and changed resources and findings are reported' {
     $Folder = New-TestFolder 'run2'
@@ -555,7 +561,7 @@ Test-Case 'drift: added, removed and changed resources and findings are reported
         $Resources | Where-Object { $_.name -ne 'sttest0' }
     }
     Initialize-ARICoverage
-    $Result = Invoke-ARIDxcOutputs -ReportCache $Cache -NamePattern (Join-Path $Folder 'Test_{kind}_run2') -HtmlReport $true -Snapshot $true -CompareWith (Get-FirstRun).Result.SnapshotFile `
+    $Result = Invoke-ARILuxoftOutputs -ReportCache $Cache -NamePattern (Join-Path $Folder 'Test_{kind}_run2') -HtmlReport $true -Snapshot $true -CompareWith (Get-FirstRun).Result.SnapshotFile `
         -TenantID 'tenant-1' -Scope 'test' -RunBy 'tester' -SubscriptionCount 1 -Duration '00:00:01' -ModuleVersion '0.0.0-test'
     Assert-True (Test-Path -LiteralPath $Result.DriftFile) 'drift file written'
     $Drift = [System.IO.File]::ReadAllText($Result.DriftFile) | ConvertFrom-Json
@@ -777,9 +783,9 @@ Test-Case 'release build lists every file with its hash and a changed file is de
     $Out = New-TestFolder 'release'
     $Release = & (Join-Path $RepoRoot 'tools' 'New-ARIRelease.ps1') -OutDir $Out -SkipTests 3>$null
     Assert-True (Test-Path -LiteralPath $Release.Manifest) 'release manifest written'
-    Assert-True ($Release.Version -like '*-dxc*') 'the version carries the fork label'
+    Assert-True ($Release.Version -like '*-luxoft*') 'the version carries the fork label'
     Assert-True (Test-Path (Join-Path $Release.Stage 'AzureResourceInventory.psd1')) 'module manifest staged'
-    Assert-True (Test-Path (Join-Path $Release.Stage 'Modules' 'Private' '5.DxcFunctions' 'Data' 'checks.json')) 'checks file staged'
+    Assert-True (Test-Path (Join-Path $Release.Stage 'Modules' 'Private' '5.LuxoftFunctions' 'Data' 'checks.json')) 'checks file staged'
     Assert-Equal 0 @(Get-ChildItem -Path $Release.Stage -Recurse -Filter 'GT-Standard-*.otf').Count 'the licensed typeface is left out by default'
     $Verify = & (Join-Path $RepoRoot 'tools' 'Test-ARIRelease.ps1') -Manifest $Release.Manifest -Path $Release.Stage
     Assert-True $Verify.Passed ('a fresh build verifies: ' + ($Verify.Problems -join '; '))

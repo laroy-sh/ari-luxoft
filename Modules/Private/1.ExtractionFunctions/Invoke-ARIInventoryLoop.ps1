@@ -39,7 +39,7 @@ function Invoke-ARIInventoryLoop {
                     catch
                         {
                             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Extracting First 100 ' + $LoopName)
-                            # DXC fork: a query that fails twice is recorded as a gap instead of passing silently.
+                            # Luxoft fork: a query that fails twice is recorded as a gap instead of passing silently.
                             try { $QueryResult = Search-AzGraph -Query $GraphQuery -first 100 -Subscription $Sub -Debug:$false -ErrorAction Stop }
                             catch { Add-ARICoverageEntry -Status 'Failed' -Area 'Resource Graph' -Target $LoopName -Detail $_.Exception.Message; Write-Error $_ -ErrorAction Continue; $QueryResult = @() }
                         }
@@ -56,7 +56,7 @@ function Invoke-ARIInventoryLoop {
                             {
                                 Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Extracting Next 100 ' + $LoopName + '. Loop Number: ' + $ReportCounterVar)
                                 Write-Progress -Id 1 -activity ('Extracting: ' + $LoopName) -Status "$ReportCounter% Complete." -PercentComplete ([Math]::Min($ReportCounter, 100))
-                                # DXC fork: a query that fails twice is recorded as a gap instead of passing silently.
+                                # Luxoft fork: a query that fails twice is recorded as a gap instead of passing silently.
                                 try { $QueryResult = Search-AzGraph -Query $GraphQuery -SkipToken $QueryResult.SkipToken -Subscription $Sub -first 100 -Debug:$false -ErrorAction Stop }
                                 catch { Add-ARICoverageEntry -Status 'Failed' -Area 'Resource Graph' -Target $LoopName -Detail $_.Exception.Message; Write-Error $_ -ErrorAction Continue; $QueryResult = @() }
                             }
@@ -78,7 +78,7 @@ function Invoke-ARIInventoryLoop {
             catch
                 {
                     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Extracting First 100 ' + $LoopName)
-                    # DXC fork: a query that fails twice is recorded as a gap instead of passing silently.
+                    # Luxoft fork: a query that fails twice is recorded as a gap instead of passing silently.
                     try { $QueryResult = Search-AzGraph -Query $GraphQuery -first 100 -Subscription $FSubscri -Debug:$false -ErrorAction Stop }
                     catch { Add-ARICoverageEntry -Status 'Failed' -Area 'Resource Graph' -Target $LoopName -Detail $_.Exception.Message; Write-Error $_ -ErrorAction Continue; $QueryResult = @() }
                 }
@@ -96,7 +96,7 @@ function Invoke-ARIInventoryLoop {
                     {
                         Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Extracting Next 100 ' + $LoopName + '. Loop Number: ' + $ReportCounterVar)
                         Write-Progress -Id 1 -activity ('Extracting: ' + $LoopName) -Status "$ReportCounter% Complete." -PercentComplete ([Math]::Min($ReportCounter, 100))
-                        # DXC fork: a query that fails twice is recorded as a gap instead of passing silently.
+                        # Luxoft fork: a query that fails twice is recorded as a gap instead of passing silently.
                         try { $QueryResult = Search-AzGraph -Query $GraphQuery -SkipToken $QueryResult.SkipToken -Subscription $FSubscri -first 100 -Debug:$false -ErrorAction Stop }
                         catch { Add-ARICoverageEntry -Status 'Failed' -Area 'Resource Graph' -Target $LoopName -Detail $_.Exception.Message; Write-Error $_ -ErrorAction Continue; $QueryResult = @() }
                     }

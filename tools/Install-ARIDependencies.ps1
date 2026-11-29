@@ -11,7 +11,7 @@ This script has not been run in the environment the fork was prepared in, becaus
 not reachable from there. Try it on a test machine first.
 
 .EXAMPLE
-pwsh ./tools/Install-ARIDependencies.ps1 -Repository DxcInternal -SkipOptional
+pwsh ./tools/Install-ARIDependencies.ps1 -Repository LuxoftInternal -SkipOptional
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(

@@ -66,7 +66,7 @@ function Invoke-ARIRestParallel {
         }
         if ($Item.Error) {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Error: ' + $Item.Error + ' (' + ($Item.Uri -replace '\?.*$', '') + ')')
-            # DXC fork: a failed call is a gap in the report, not only a debug line.
+            # Luxoft fork: a failed call is a gap in the report, not only a debug line.
             $Where = Get-ARICoverageTargetFromUri -Uri $Item.Uri
             Add-ARICoverageEntry -Status 'Failed' -Area $Where.Area -Target $Where.Target -Detail ($(if ($Item.Status) { 'HTTP ' + $Item.Status + ': ' } else { '' }) + $Item.Error)
         }

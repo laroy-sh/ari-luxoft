@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Declarative configuration checks for the DXC Luxoft fork.
+Declarative configuration checks for the Luxoft fork.
 
 .DESCRIPTION
 Upstream ARI marks noteworthy values with Excel conditional formatting: a text to look for and a column letter,
@@ -14,7 +14,7 @@ covers, at severity "info", so nothing the workbook colours is lost.
 All evaluation happens here. The HTML page receives finished flags and does not evaluate rules itself.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Get-ARIChecks {

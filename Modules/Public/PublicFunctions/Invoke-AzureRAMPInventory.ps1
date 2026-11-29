@@ -5,7 +5,7 @@ function Invoke-AzureRAMPInventory {
         [string]$AzureEnvironment = 'AzureCloud',
         [string]$TenantID,
         [string]$AppId,
-        # DXC fork (F-03): SecureString preferred; a plain string is accepted with a warning.
+        # Luxoft fork (F-03): SecureString preferred; a plain string is accepted with a warning.
         $Secret,
         [string]$CertificatePath,
         [string]$ReportName = 'AzureResourceInventory',

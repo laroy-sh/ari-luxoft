@@ -32,7 +32,7 @@ function Out-ARIReportResults {
         $SecurityCenter,
         $SkipAPIs,
         $SkipDiagram,
-        $Dxc
+        $Luxoft
     )
 
     Write-Host ('Report Complete. Total Runtime was: ') -NoNewline -ForegroundColor Green
@@ -73,17 +73,17 @@ function Out-ARIReportResults {
             Write-Host ''
         }
 
-    # DXC fork: outputs the fork adds to a run
-    if ($Dxc)
+    # Luxoft fork: outputs the fork adds to a run
+    if ($Luxoft)
         {
-            if ($Dxc.Findings -or $Dxc.HtmlFile -or $Dxc.SnapshotFile)
+            if ($Luxoft.Findings -or $Luxoft.HtmlFile -or $Luxoft.SnapshotFile)
                 {
                     Write-Host ('Findings from checks: ') -NoNewline
-                    Write-Host ([string]$Dxc.Findings) -ForegroundColor Cyan
+                    Write-Host ([string]$Luxoft.Findings) -ForegroundColor Cyan
                 }
             Write-Host ('Collection gaps recorded: ') -NoNewline
-            Write-Host ([string]$Dxc.Gaps) -ForegroundColor $(if ($Dxc.Gaps) { 'Yellow' } else { 'Cyan' })
-            foreach ($Line in @(@('HTML report saved at: ', $Dxc.HtmlFile), @('Snapshot saved at: ', $Dxc.SnapshotFile), @('Drift report saved at: ', $Dxc.DriftFile), @('Evidence manifest saved at: ', $Dxc.ManifestFile), @('Manifest signature saved at: ', $Dxc.SignatureFile)))
+            Write-Host ([string]$Luxoft.Gaps) -ForegroundColor $(if ($Luxoft.Gaps) { 'Yellow' } else { 'Cyan' })
+            foreach ($Line in @(@('HTML report saved at: ', $Luxoft.HtmlFile), @('Snapshot saved at: ', $Luxoft.SnapshotFile), @('Drift report saved at: ', $Luxoft.DriftFile), @('Evidence manifest saved at: ', $Luxoft.ManifestFile), @('Manifest signature saved at: ', $Luxoft.SignatureFile)))
                 {
                     if ($Line[1])
                         {

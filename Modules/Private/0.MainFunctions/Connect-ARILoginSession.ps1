@@ -24,7 +24,7 @@ function Connect-ARILoginSession {
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Connect-LoginSession function')
 
-    # DXC fork (F-03): -Secret takes a SecureString. A plain string still works, with a warning, because it has
+    # Luxoft fork (F-03): -Secret takes a SecureString. A plain string still works, with a warning, because it has
     # already been exposed to the command history, transcripts and script block logging by the time it gets here.
     $SecureSecret = $null
     if ($Secret -is [securestring]) { $SecureSecret = $Secret }
@@ -54,7 +54,7 @@ function Connect-ARILoginSession {
                         $AZConfigNewLogin = Get-AzConfig -LoginExperienceV2 -WarningAction SilentlyContinue -InformationAction SilentlyContinue
                         if ($AZConfigNewLogin.value -eq 'On' )
                             {
-                                # DXC fork (F-05): change the setting for this process only and always put it back.
+                                # Luxoft fork (F-05): change the setting for this process only and always put it back.
                                 # Upstream changed the user's saved configuration and left it changed when sign-in failed.
                                 try
                                     {
@@ -144,7 +144,7 @@ function Connect-ARILoginSession {
                                 $AZConfig = Get-AzConfig -LoginExperienceV2 -WarningAction SilentlyContinue -InformationAction SilentlyContinue
                                 if ($AZConfig.value -eq 'On')
                                     {
-                                        # DXC fork (F-05): process scope and a finally block, so the Web Account Manager
+                                        # Luxoft fork (F-05): process scope and a finally block, so the Web Account Manager
                                         # broker is never left disabled in the user's saved configuration.
                                         try
                                             {

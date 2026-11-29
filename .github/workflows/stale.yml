@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   stale:
 
-    # DXC fork (F-08): issue housekeeping belongs to the upstream repository.
+    # Luxoft fork (F-08): issue housekeeping belongs to the upstream repository.
     if: github.repository == 'microsoft/ARI'
     runs-on: ubuntu-latest
     permissions:

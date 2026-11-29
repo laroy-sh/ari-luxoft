@@ -21,7 +21,7 @@ Authors: Claudio Merola
 function Clear-ARICacheFolder {
     Param($ReportCache)
 
-    # DXC fork (F-10): remove only the cache files this tool writes, and only directly in the cache folder.
+    # Luxoft fork (F-10): remove only the cache files this tool writes, and only directly in the cache folder.
     # Upstream force-deleted everything below it, whatever the folder happened to contain.
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Clearing Cache Folder.')
     $CacheFiles = Get-ChildItem -Path $ReportCache -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.json', '.htmlextra' }

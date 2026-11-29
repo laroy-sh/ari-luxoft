@@ -1,7 +1,7 @@
 {
   "schema": "ari-checks/1",
   "about": [
-    "Declarative checks for the DXC Luxoft fork of Azure Resource Inventory.",
+    "Declarative checks for the Luxoft fork of Azure Resource Inventory.",
     "A check names a report sheet and a column, a comparison and a value. Rows that match become findings.",
     "Control identifiers and names under 'controls' are copied from the Microsoft cloud security benchmark v2 (preview) documentation.",
     "The CIS Controls v8.1 numbers are the ones Microsoft publishes for each benchmark control; they are inherited through the benchmark control and were not assigned per check.",

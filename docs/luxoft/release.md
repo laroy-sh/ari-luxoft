@@ -1,10 +1,10 @@
-# Releasing and maintaining the DXC Luxoft fork
+# Releasing and maintaining the Luxoft fork
 
 The fork does not update itself. That was the point of fixing review finding F-01, and it moves a responsibility from the tool to its maintainers: a new version reaches operators only when someone has merged it, read it, tested it and built it. This document describes that procedure, and says which parts of it have been exercised and which have not.
 
 ## Versions
 
-The fork keeps the upstream module version and adds a prerelease label, so 3.6.16-dxc1 is the first fork build on top of upstream 3.6.16. A second fork build on the same upstream version is 3.6.16-dxc2. After a merge of upstream 3.6.17 the fork becomes 3.6.17-dxc1. The version is in `AzureResourceInventory.psd1`: `ModuleVersion` for the upstream part and `PrivateData.PSData.Prerelease` for the label. The HTML report, the manifest of each run and the release manifest all print the full version.
+The fork keeps the upstream module version and adds a prerelease label, so 3.6.16-luxoft1 is the first fork build on top of upstream 3.6.16. A second fork build on the same upstream version is 3.6.16-luxoft2. After a merge of upstream 3.6.17 the fork becomes 3.6.17-luxoft1. The version is in `AzureResourceInventory.psd1`: `ModuleVersion` for the upstream part and `PrivateData.PSData.Prerelease` for the label. The HTML report, the manifest of each run and the release manifest all print the full version.
 
 ## Taking a new upstream version
 
@@ -15,7 +15,7 @@ git checkout -b merge/upstream-3.6.17
 git merge upstream/main
 ```
 
-Conflicts will be in the upstream files the fork changed. There are twenty-nine of them, and each change is marked with a comment that begins with "DXC fork", so `git grep "DXC fork"` shows what has to survive the merge. The files that conflict most easily are `Invoke-ARI.ps1`, `Connect-ARILoginSession.ps1` and `Start-ARIGraphExtraction.ps1`.
+Conflicts will be in the upstream files the fork changed. There are twenty-nine of them, and each change is marked with a comment that begins with "Luxoft fork", so `git grep "Luxoft fork"` shows what has to survive the merge. The files that conflict most easily are `Invoke-ARI.ps1`, `Connect-ARILoginSession.ps1` and `Start-ARIGraphExtraction.ps1`.
 
 Then read the upstream diff. This is the review that the self-update used to skip. Look in particular at anything that touches sign-in, token handling, REST calls, file deletion and process handling, and at any new call that installs or downloads something.
 
@@ -27,7 +27,7 @@ git diff 9378d2c upstream/main -- Modules AzureResourceInventory.psm1 AzureResou
 
 The test suite catches several kinds of regression a merge can bring: an update or install call coming back, a sign-in setting changed without the process scope, the neutraliser dropped from the Excel path, a module whose columns can no longer be read, and a check that points at a column upstream renamed. The role generator has to be run again because a new inventory module may refer to a resource provider the role does not yet cover; the suite fails if the committed role file differs from what the generator produces.
 
-If upstream changed the columns of a sheet, review `Modules/Private/5.DxcFunctions/Data/checks.json` and the default list of ignored drift columns in `Snapshot.ps1`.
+If upstream changed the columns of a sheet, review `Modules/Private/5.LuxoftFunctions/Data/checks.json` and the default list of ignored drift columns in `Snapshot.ps1`.
 
 Finally, do a supervised run against a test subscription, with the workbook and with `-SkipExcel`, and compare its snapshot with the last one from the previous version.
 
@@ -46,7 +46,7 @@ For anything beyond a personal workstation, mirror the pinned packages into an i
 The script runs the test suite and stops if it fails. It then copies the module manifest, the root module, the lock file, the licence, the README and the `Modules` folder into `out/AzureResourceInventory/<version>/`, which is the layout PowerShell expects for an installed module. The licensed GT Standard typeface is left out unless `-IncludeBrandFont` is given; decide that with whoever holds the font licence. Last, it writes `out/AzureResourceInventory-<version>.release.json`, which lists every file with its size and SHA-256 hash and records the source commit and whether the working tree had uncommitted changes.
 
 ```powershell
-./tools/Test-ARIRelease.ps1 -Manifest ./out/AzureResourceInventory-3.6.16-dxc1.release.json -Path ./out/AzureResourceInventory/3.6.16
+./tools/Test-ARIRelease.ps1 -Manifest ./out/AzureResourceInventory-3.6.16-luxoft1.release.json -Path ./out/AzureResourceInventory/3.6.16
 ```
 
 This recomputes the hashes of an installed or unpacked copy and reports files that are missing, changed or not in the manifest. Run it on a jump host before a client engagement to confirm that what is installed there is what was released.
@@ -60,7 +60,7 @@ With a code-signing certificate the same script signs every `.ps1`, `.psm1` and 
 ```powershell
 $Certificate = Get-Item Cert:\CurrentUser\My\<thumbprint>
 ./tools/New-ARIRelease.ps1 -OutDir .\out -CodeSigningCertificate $Certificate
-./tools/Test-ARIRelease.ps1 -Manifest .\out\AzureResourceInventory-3.6.16-dxc1.release.json -Path .\out\AzureResourceInventory\3.6.16 -TrustedThumbprint <thumbprint>
+./tools/Test-ARIRelease.ps1 -Manifest .\out\AzureResourceInventory-3.6.16-luxoft1.release.json -Path .\out\AzureResourceInventory\3.6.16 -TrustedThumbprint <thumbprint>
 ```
 
 Authenticode signing needs Windows. With signed scripts, hosts can run under the AllSigned execution policy, and Windows Defender Application Control or AppLocker rules can name the publisher.
@@ -70,7 +70,7 @@ This part has not been run. No code-signing certificate has been assigned to the
 ## Publishing to an internal repository
 
 ```powershell
-./tools/New-ARIRelease.ps1 -OutDir ./out -Repository DxcInternal
+./tools/New-ARIRelease.ps1 -OutDir ./out -Repository LuxoftInternal
 ```
 
 `-Repository` publishes the staged folder with `Publish-PSResource`. This has not been run either.

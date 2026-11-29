@@ -48,7 +48,7 @@
 
 .PARAMETER Secret
     Specifies the Secret used with the Application ID to connect to Azure as a service principal. Requires TenantID and AppId.
-    DXC fork: pass a SecureString. A plain string is still accepted, with a warning.
+    Luxoft fork: pass a SecureString. A plain string is still accepted, with a warning.
 
 .PARAMETER CertificatePath
     Specifies the Certificate path used with the Application ID to connect to Azure as a service principal. Requires TenantID, AppId, and Secret.
@@ -66,7 +66,7 @@
     Use this parameter to enable heavy mode. This will force the job's load to be split into smaller batches. Avoiding CPU overload.
 
 .PARAMETER NoAutoUpdate
-    DXC fork: has no effect. The module no longer updates itself; the parameter is kept so existing command lines keep working.
+    Luxoft fork: has no effect. The module no longer updates itself; the parameter is kept so existing command lines keep working.
 
 .PARAMETER SkipAPIs
     Use this parameter to skip the capture of resources trough REST API.
@@ -99,10 +99,7 @@
     Also writes a self-contained HTML report (DXC Luxoft design) next to the Excel file. The file inlines its data, styles, fonts and logo and makes no network request.
 
 .PARAMETER HtmlSensitivity
-    Sensitivity label printed on the HTML report. Valid values are 'DXC Public', 'DXC Internal', 'DXC Confidential' and 'DXC Restricted'. Default is 'DXC Confidential'.
-
-.PARAMETER HtmlBrand
-    Brand of the HTML report: 'DXC Luxoft' (co-brand lockup, default) or 'DXC' (parent mark).
+    Optional label printed on the HTML report: 'Public', 'Internal', 'Confidential' or 'Restricted'. Without it the report carries no label.
 
 .PARAMETER SkipExcel
     Does not build the Excel workbook. Implies -HtmlReport. ImportExcel and Excel itself are not needed for such a run.
@@ -197,10 +194,8 @@ Function Invoke-ARI {
         [switch]$DiagramFullEnvironment,
         [Alias("Html")]
         [switch]$HtmlReport,
-        [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
-        [string]$HtmlSensitivity = 'DXC Confidential',
-        [ValidateSet('DXC Luxoft', 'DXC')]
-        [string]$HtmlBrand = 'DXC Luxoft',
+        [ValidateSet('Public', 'Internal', 'Confidential', 'Restricted')]
+        [string]$HtmlSensitivity,
         [Alias("NoExcel")]
         [switch]$SkipExcel,
         [switch]$Snapshot,
@@ -250,14 +245,14 @@ Function Invoke-ARI {
         return
     }
 
-    # DXC fork: fail before sign-in and a long extraction, not after it
+    # Luxoft fork: fail before sign-in and a long extraction, not after it
     $RunStarted = Get-Date
     Initialize-ARICoverage
     Set-ARIExcelBaseline
     if ($SkipExcel.IsPresent) { $HtmlReport = [switch]$true }
-    $DxcData = ($HtmlReport.IsPresent -or $Snapshot.IsPresent -or ![string]::IsNullOrEmpty($CompareWith))
+    $LuxoftData = ($HtmlReport.IsPresent -or $Snapshot.IsPresent -or ![string]::IsNullOrEmpty($CompareWith))
     if (![string]::IsNullOrEmpty($CompareWith) -and !(Test-Path -LiteralPath $CompareWith -PathType Leaf)) { throw "Baseline snapshot not found: $CompareWith" }
-    if ($DxcData) { $null = Get-ARIChecks -Path $ChecksFile }
+    if ($LuxoftData) { $null = Get-ARIChecks -Path $ChecksFile }
     foreach ($Dependency in @(Get-ARIDependencyState | Where-Object { !$_.matches -and $_.actual -and !($_.optional -and $SkipExcel.IsPresent) }))
         {
             Write-Warning ($Dependency.name + ' ' + $Dependency.actual + ' is ' + $Dependency.source + ', the fork is pinned to ' + $Dependency.locked + ' (dependencies.lock.psd1).')
@@ -274,9 +269,9 @@ Function Invoke-ARI {
         {
             $TenantID = Connect-ARILoginSession -AzureEnvironment $AzureEnvironment -TenantID $TenantID -SubscriptionID $SubscriptionID -DeviceLogin $DeviceLogin -AppId $AppId -Secret $Secret -CertificatePath $CertificatePath
 
-            # DXC fork (F-01): the module does not update itself. Upstream ran Update-Module from the PowerShell
+            # Luxoft fork (F-01): the module does not update itself. Upstream ran Update-Module from the PowerShell
             # Gallery here on every run, after sign-in. A reviewed version stays the version that runs; new
-            # versions arrive through a reviewed merge and a pinned release (see docs/dxc/release.md).
+            # versions arrive through a reviewed merge and a pinned release (see docs/luxoft/release.md).
         }
     elseif ($Automation.IsPresent)
         {
@@ -301,7 +296,7 @@ Function Invoke-ARI {
             $StorageContext = New-AzStorageContext -StorageAccountName $StorageAccount -UseConnectedAccount
         }
 
-    # DXC fork: what this run leaves out by choice is part of the report too
+    # Luxoft fork: what this run leaves out by choice is part of the report too
     if ($SkipAPIs) { Add-ARICoverageEntry -Status 'Skipped by option' -Area 'API inventory' -Target 'all subscriptions' -Detail 'Resource health, managed identities, Advisor score, reservation recommendations and policy state were not read (-SkipAPIs, or forced by Cloud Shell or automation mode).' }
     if ($SkipAdvisory.IsPresent) { Add-ARICoverageEntry -Status 'Skipped by option' -Area 'Advisor' -Target 'all subscriptions' -Detail 'Advisor recommendations were not read (-SkipAdvisory).' }
     if ($SkipPolicy.IsPresent) { Add-ARICoverageEntry -Status 'Skipped by option' -Area 'Policy' -Target 'all subscriptions' -Detail 'Policy state was not read (-SkipPolicy).' }
@@ -372,8 +367,8 @@ Function Invoke-ARI {
     $Stamp = (get-date -Format "yyyy-MM-dd_HH_mm")
     $FileName = ($ReportName + "_Report_" + $Stamp + ".xlsx")
     $File = Join-Path $DefaultPath $FileName
-    # DXC fork: the other outputs of a run share the name and the time stamp of the workbook
-    $DxcNamePattern = Join-Path $DefaultPath ($ReportName + '_{kind}_' + $Stamp)
+    # Luxoft fork: the other outputs of a run share the name and the time stamp of the workbook
+    $LuxoftNamePattern = Join-Path $DefaultPath ($ReportName + '_{kind}_' + $Stamp)
     #$DFile = ($DefaultPath + $Global:ReportName + "_Diagram_" + (get-date -Format "yyyy-MM-dd_HH_mm") + ".vsdx")
     $DDName = ($ReportName + "_Diagram_" + $Stamp + ".xml")
     $DDFile = Join-Path $DefaultPath $DDName
@@ -412,14 +407,14 @@ Function Invoke-ARI {
 
         if ($SkipExcel.IsPresent)
             {
-                # DXC fork: no workbook. The Advisor, Policy, Defender for Cloud and Subscription jobs are still received.
-                Start-ARIExtraReports -File $null -Quotas $Quotas -SecurityCenter $SecurityCenter -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -TableStyle $TableStyle -HtmlReport $DxcData -ReportCache $ReportCache -SkipExcel $true
+                # Luxoft fork: no workbook. The Advisor, Policy, Defender for Cloud and Subscription jobs are still received.
+                Start-ARIExtraReports -File $null -Quotas $Quotas -SecurityCenter $SecurityCenter -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -TableStyle $TableStyle -HtmlReport $LuxoftData -ReportCache $ReportCache -SkipExcel $true
                 $File = $null
                 $TotalRes = $null
             }
         else
             {
-                Start-ARIReporOrchestration -ReportCache $ReportCache -SecurityCenter $SecurityCenter -File $File -Quotas $Quotas -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -Automation $Automation -TableStyle $TableStyle -HtmlReport $DxcData
+                Start-ARIReporOrchestration -ReportCache $ReportCache -SecurityCenter $SecurityCenter -File $File -Quotas $Quotas -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -Automation $Automation -TableStyle $TableStyle -HtmlReport $LuxoftData
 
                 Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Generating Overview sheet (Charts).')
 
@@ -445,22 +440,22 @@ Function Invoke-ARI {
             Write-Host $ReportingTotalTime -ForegroundColor Cyan
         }
 
-        # DXC fork: findings, snapshot, drift and the HTML report read the same cache files as the Excel report,
+        # Luxoft fork: findings, snapshot, drift and the HTML report read the same cache files as the Excel report,
         # so they have to be produced before the cache is cleared
-        $DxcVersion = Get-ARIForkVersion -Module $MyInvocation.MyCommand.Module
-        $DxcScope = ([string]@($Subscriptions).Count + ' subscriptions')
-        if ($ManagementGroup) { $DxcScope += (', management group ' + ($ManagementGroup -join ', ')) }
-        if ($ResourceGroup) { $DxcScope += (', resource groups ' + ($ResourceGroup -join ', ')) }
-        if ($TagKey -or $TagValue) { $DxcScope += (', tag filter ' + (@($TagKey) -join ', ') + ' ' + (@($TagValue) -join ', ')).TrimEnd() }
-        $DxcRunBy = [string](Get-AzContext -ErrorAction SilentlyContinue -Debug:$false).Account.Id
-        $Dxc = [PSCustomObject]@{ HtmlFile = $null; SnapshotFile = $null; DriftFile = $null; ManifestFile = $null; SignatureFile = $null; Resources = 0; Findings = 0; Gaps = @(Get-ARICoverage | Where-Object { $_.Status -in 'Failed', 'Partial' }).Count }
-        if ($DxcData)
+        $LuxoftVersion = Get-ARIForkVersion -Module $MyInvocation.MyCommand.Module
+        $LuxoftScope = ([string]@($Subscriptions).Count + ' subscriptions')
+        if ($ManagementGroup) { $LuxoftScope += (', management group ' + ($ManagementGroup -join ', ')) }
+        if ($ResourceGroup) { $LuxoftScope += (', resource groups ' + ($ResourceGroup -join ', ')) }
+        if ($TagKey -or $TagValue) { $LuxoftScope += (', tag filter ' + (@($TagKey) -join ', ') + ' ' + (@($TagValue) -join ', ')).TrimEnd() }
+        $LuxoftRunBy = [string](Get-AzContext -ErrorAction SilentlyContinue -Debug:$false).Account.Id
+        $Luxoft = [PSCustomObject]@{ HtmlFile = $null; SnapshotFile = $null; DriftFile = $null; ManifestFile = $null; SignatureFile = $null; Resources = 0; Findings = 0; Gaps = @(Get-ARICoverage | Where-Object { $_.Status -in 'Failed', 'Partial' }).Count }
+        if ($LuxoftData)
             {
                 try
                     {
-                        $DxcResult = Invoke-ARIDxcOutputs -ReportCache $ReportCache -NamePattern $DxcNamePattern -HtmlReport $HtmlReport.IsPresent -Snapshot $Snapshot.IsPresent -CompareWith $CompareWith -ChecksFile $ChecksFile -DriftIgnoreColumns $DriftIgnoreColumns -Sensitivity $HtmlSensitivity -Brand $HtmlBrand -TenantID $TenantID -Scope $DxcScope -RunBy $DxcRunBy -SubscriptionCount @($Subscriptions).Count -Duration $TotalRunTime.Elapsed.ToString("hh\:mm\:ss") -ModuleVersion $DxcVersion
-                        foreach ($Name in 'HtmlFile', 'SnapshotFile', 'DriftFile', 'Resources', 'Findings', 'Gaps') { $Dxc.$Name = $DxcResult.$Name }
-                        if ($SkipExcel.IsPresent) { $TotalRes = $Dxc.Resources }
+                        $LuxoftResult = Invoke-ARILuxoftOutputs -ReportCache $ReportCache -NamePattern $LuxoftNamePattern -HtmlReport $HtmlReport.IsPresent -Snapshot $Snapshot.IsPresent -CompareWith $CompareWith -ChecksFile $ChecksFile -DriftIgnoreColumns $DriftIgnoreColumns -Sensitivity $HtmlSensitivity -TenantID $TenantID -Scope $LuxoftScope -RunBy $LuxoftRunBy -SubscriptionCount @($Subscriptions).Count -Duration $TotalRunTime.Elapsed.ToString("hh\:mm\:ss") -ModuleVersion $LuxoftVersion
+                        foreach ($Name in 'HtmlFile', 'SnapshotFile', 'DriftFile', 'Resources', 'Findings', 'Gaps') { $Luxoft.$Name = $LuxoftResult.$Name }
+                        if ($SkipExcel.IsPresent) { $TotalRes = $Luxoft.Resources }
                     }
                 catch
                     {
@@ -494,32 +489,32 @@ Function Invoke-ARI {
     }
 
 
-    # DXC fork: the evidence manifest lists every output with its SHA-256 hash. It is written last, when the
+    # Luxoft fork: the evidence manifest lists every output with its SHA-256 hash. It is written last, when the
     # diagram is complete, and before anything is uploaded so that it travels with the files it describes.
     if (!$SkipManifest.IsPresent)
         {
             try
                 {
                     $ManifestRun = [ordered]@{
-                        tool        = 'AzureResourceInventory ' + $DxcVersion
+                        tool        = 'AzureResourceInventory ' + $LuxoftVersion
                         tenantId    = $TenantID
-                        scope       = $DxcScope
-                        runBy       = $DxcRunBy
+                        scope       = $LuxoftScope
+                        runBy       = $LuxoftRunBy
                         environment = $AzureEnvironment
                         platform    = $PlatOS
                         started     = $RunStarted.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
                         finished    = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
                         options     = @($PSBoundParameters.Keys | Where-Object { $_ -notin 'Secret', 'ManifestCertificate' } | Sort-Object)
                         resources   = [string]$ResourcesCount
-                        findings    = $Dxc.Findings
+                        findings    = $Luxoft.Findings
                         gaps        = @(Get-ARICoverage | Where-Object { $_.Status -in 'Failed', 'Partial' }).Count
                         modules     = @(Get-ARIDependencyState | Where-Object { $_.actual } | ForEach-Object { [ordered]@{ name = $_.name; version = $_.actual; pinned = $_.locked } })
                     }
                     $ManifestArgs = @{}
                     if ($ManifestCertificate) { $ManifestArgs.Certificate = $ManifestCertificate }
-                    $ManifestResult = New-ARIEvidenceManifest -Files @($File, $Dxc.HtmlFile, $(if (!$SkipDiagram.IsPresent) { $DDFile }), $Dxc.SnapshotFile, $Dxc.DriftFile) -File ($DxcNamePattern.Replace('{kind}', 'Manifest') + '.json') -Run $ManifestRun @ManifestArgs
-                    $Dxc.ManifestFile = $ManifestResult.File
-                    $Dxc.SignatureFile = $ManifestResult.SignatureFile
+                    $ManifestResult = New-ARIEvidenceManifest -Files @($File, $Luxoft.HtmlFile, $(if (!$SkipDiagram.IsPresent) { $DDFile }), $Luxoft.SnapshotFile, $Luxoft.DriftFile) -File ($LuxoftNamePattern.Replace('{kind}', 'Manifest') + '.json') -Run $ManifestRun @ManifestArgs
+                    $Luxoft.ManifestFile = $ManifestResult.File
+                    $Luxoft.SignatureFile = $ManifestResult.SignatureFile
                 }
             catch
                 {
@@ -535,14 +530,14 @@ Function Invoke-ARI {
                     Write-Output $File
                     Set-AzStorageBlobContent -File $File -Container $StorageContainer -Context $StorageContext | Out-Null
                 }
-            foreach ($DxcFile in @($Dxc.HtmlFile, $Dxc.SnapshotFile, $Dxc.DriftFile, $Dxc.ManifestFile, $Dxc.SignatureFile))
+            foreach ($LuxoftFile in @($Luxoft.HtmlFile, $Luxoft.SnapshotFile, $Luxoft.DriftFile, $Luxoft.ManifestFile, $Luxoft.SignatureFile))
                 {
-                    if ($DxcFile)
+                    if ($LuxoftFile)
                         {
                             Write-Output "Sending file to Storage Account:"
-                            Write-Output $DxcFile
-                            $BlobType = if ($DxcFile -like '*.html') { 'text/html' } elseif ($DxcFile -like '*.json') { 'application/json' } else { 'application/octet-stream' }
-                            Set-AzStorageBlobContent -File $DxcFile -Container $StorageContainer -Context $StorageContext -Properties @{ ContentType = $BlobType } -Force | Out-Null
+                            Write-Output $LuxoftFile
+                            $BlobType = if ($LuxoftFile -like '*.html') { 'text/html' } elseif ($LuxoftFile -like '*.json') { 'application/json' } else { 'application/octet-stream' }
+                            Set-AzStorageBlobContent -File $LuxoftFile -Container $StorageContainer -Context $StorageContext -Properties @{ ContentType = $BlobType } -Force | Out-Null
                         }
                 }
             if(!$SkipDiagram.IsPresent)
@@ -564,6 +559,6 @@ Function Invoke-ARI {
 
 Write-Progress -activity 'Azure Inventory' -Status "100% Complete." -Completed
 
-Out-ARIReportResults -Measure $Measure -ResourcesCount $ResourcesCount -TotalRes $TotalRes -SkipAdvisory $SkipAdvisory -AdvisoryData $AdvisoryCount -SkipPolicy $SkipPolicy -SkipAPIs $SkipAPIs -PolicyData $PolicyCount -SecurityCenter $SecurityCenter -SecurityCenterData $SecCenterCount -File $File -SkipDiagram $SkipDiagram -DDFile $DDFile -Dxc $Dxc
+Out-ARIReportResults -Measure $Measure -ResourcesCount $ResourcesCount -TotalRes $TotalRes -SkipAdvisory $SkipAdvisory -AdvisoryData $AdvisoryCount -SkipPolicy $SkipPolicy -SkipAPIs $SkipAPIs -PolicyData $PolicyCount -SecurityCenter $SecurityCenter -SecurityCenterData $SecCenterCount -File $File -SkipDiagram $SkipDiagram -DDFile $DDFile -Luxoft $Luxoft
 
 }

@@ -118,7 +118,7 @@ function Get-ARIAPIResources {
                         {
                             foreach ($Row in $Page.value) { $AdvisorRows.Add($Row) }
                             if (!$Page.nextLink) { break }
-                            # DXC fork (F-06): the bearer token follows a pagination link only to the same Resource Manager host.
+                            # Luxoft fork (F-06): the bearer token follows a pagination link only to the same Resource Manager host.
                             if (-not (Test-ARITrustedArmUri -Uri $Page.nextLink -ExpectedHost $AzURL))
                                 {
                                     Add-ARICoverageEntry -Status 'Partial' -Area 'Microsoft.Advisor/recommendations' -Target $Sub -Detail 'Pagination link pointed to an unexpected host and was not followed.'

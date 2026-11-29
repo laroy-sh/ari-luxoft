@@ -7,7 +7,7 @@ Recomputes the SHA-256 hash of every file the release manifest lists and reports
 or not listed. When a signature file sits next to the manifest it is verified, and -TrustedThumbprint pins the signer.
 
 .EXAMPLE
-pwsh ./tools/Test-ARIRelease.ps1 -Manifest ./out/AzureResourceInventory-3.6.16-dxc1.release.json -Path ./out/AzureResourceInventory/3.6.16
+pwsh ./tools/Test-ARIRelease.ps1 -Manifest ./out/AzureResourceInventory-3.6.16-luxoft1.release.json -Path ./out/AzureResourceInventory/3.6.16
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +17,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path (Split-Path $PSScriptRoot -Parent) 'Modules' 'Private' '5.DxcFunctions' 'Manifest.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'Modules' 'Private' '5.LuxoftFunctions' 'Manifest.ps1')
 
 $Bytes = [System.IO.File]::ReadAllBytes($Manifest)
 $Document = [System.Text.Encoding]::UTF8.GetString($Bytes) | ConvertFrom-Json

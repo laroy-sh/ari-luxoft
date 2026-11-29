@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Builds the self-contained DXC Luxoft HTML report from the ARI report cache.
+Builds the self-contained HTML report (DXC Luxoft design) from the ARI report cache.
 
 .DESCRIPTION
 Reads the per-category JSON files that the processing phase leaves in the ReportCache folder (the same data the
@@ -18,7 +18,7 @@ Design constraints, all deliberate:
 https://github.com/microsoft/ARI/Modules/Private/3.ReportingFunctions/Export-ARIHtmlReport.ps1
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 
 .NOTES
 Version: 0.1.0
@@ -207,10 +207,9 @@ function Export-ARIHtmlReport {
         [string]$InventoryModulesPath,
         $Sheets,
         [string]$Title = 'Azure Resource Inventory',
-        [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
-        [string]$Sensitivity = 'DXC Confidential',
-        [ValidateSet('DXC Luxoft', 'DXC')]
-        [string]$Brand = 'DXC Luxoft',
+        # Optional label printed top right and in the footer. Empty (the default) prints none.
+        [ValidateSet('', 'Public', 'Internal', 'Confidential', 'Restricted')]
+        [string]$Sensitivity = '',
         [string]$TenantID,
         [string]$TenantName,
         [string]$Scope,
@@ -260,22 +259,16 @@ function Export-ARIHtmlReport {
         $Kpis += , @('Advisor', $Advisor.rows.Count.ToString('N0', [cultureinfo]::InvariantCulture), "$High high impact")
     }
 
-    $BrandSet = @{
-        'DXC Luxoft' = @{ Logo = 'dxc-luxoft-color-horizontal.svg'; Alt = 'DXC Luxoft'; Eyebrow = 'DXC Luxoft / Cloud inventory'; Rule = $true }
-        'DXC'        = @{ Logo = 'dxc-full-color.svg';              Alt = 'DXC';        Eyebrow = 'DXC / Cloud inventory';        Rule = $false }
-    }[$Brand]
+    # The logo is the official DXC Luxoft lockup; the text of the report says Luxoft.
+    $BrandSet = @{ Logo = 'dxc-luxoft-color-horizontal.svg'; Alt = 'DXC Luxoft'; Eyebrow = 'Luxoft / Cloud inventory' }
 
     $Meta = [ordered]@{
         title         = $Title
-        brand         = $Brand
-        logoAlt       = $BrandSet.Alt
         eyebrow       = $BrandSet.Eyebrow
-        eyebrowRule   = $BrandSet.Rule
         lede          = 'A point-in-time inventory of the Azure estate, read from Azure Resource Graph and the Azure Resource Manager API with read-only access.'
         sensitivity   = $Sensitivity
         generated     = $Generated.ToUniversalTime().ToString('yyyy-MM-dd')
-        copyright     = [char]0x00A9 + ' ' + $Generated.Year + ' DXC Technology Company. All rights reserved.'
-        tool          = 'Azure Resource Inventory' + $(if ($ModuleVersion) { ' ' + $ModuleVersion } else { '' }) + ', ' + $Brand + ' HTML report'
+        tool          = 'Azure Resource Inventory' + $(if ($ModuleVersion) { ' ' + $ModuleVersion } else { '' }) + ', Luxoft HTML report'
         subscriptions = $SubscriptionCount
         facts         = @($Facts)
         kpis          = @($Kpis)

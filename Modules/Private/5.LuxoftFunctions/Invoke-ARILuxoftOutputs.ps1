@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Produces the outputs the DXC Luxoft fork adds to a run: findings, snapshot, drift and the HTML report.
+Produces the outputs the Luxoft fork adds to a run: findings, snapshot, drift and the HTML report.
 
 .DESCRIPTION
 Called by Invoke-ARI after processing and before the report cache is cleared. Everything is derived from the
@@ -8,11 +8,11 @@ same cache files the Excel report is built from. The evidence manifest is writte
 of the run, because the diagram file is still being produced at this point.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Get-ARIForkVersion {
-    <# Module version including the fork's prerelease label, for example 3.6.16-dxc1. #>
+    <# Module version including the fork's prerelease label, for example 3.6.16-luxoft1. #>
     Param($Module)
     if (-not $Module) { return '' }
     $Version = [string]$Module.Version
@@ -21,7 +21,7 @@ function Get-ARIForkVersion {
     return $Version
 }
 
-function Invoke-ARIDxcOutputs {
+function Invoke-ARILuxoftOutputs {
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory)][string]$ReportCache,
@@ -32,8 +32,7 @@ function Invoke-ARIDxcOutputs {
         [string]$CompareWith,
         [string]$ChecksFile,
         [string[]]$DriftIgnoreColumns,
-        [string]$Sensitivity = 'DXC Confidential',
-        [string]$Brand = 'DXC Luxoft',
+        [string]$Sensitivity = '',
         [string]$TenantID,
         [string]$Scope,
         [string]$RunBy,
@@ -88,7 +87,7 @@ function Invoke-ARIDxcOutputs {
             checks       = $Checks.CheckCount
             notEvaluated = @($Checks.Unresolved).Count
         }
-        $Html = Export-ARIHtmlReport -File ($NamePattern.Replace('{kind}', 'Report') + '.html') -Sheets $All -Sensitivity $Sensitivity -Brand $Brand -TenantID $TenantID -Scope $Scope -RunBy $RunBy `
+        $Html = Export-ARIHtmlReport -File ($NamePattern.Replace('{kind}', 'Report') + '.html') -Sheets $All -Sensitivity $Sensitivity -TenantID $TenantID -Scope $Scope -RunBy $RunBy `
             -SubscriptionCount $SubscriptionCount -Duration $Duration -ModuleVersion $ModuleVersion -Drift $DriftSummary -Coverage $CoverageSummary -Frameworks $Checks.Frameworks
         $Result.HtmlFile = $Html.File
     }

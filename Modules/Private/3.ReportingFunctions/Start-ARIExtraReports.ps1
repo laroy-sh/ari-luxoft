@@ -20,7 +20,7 @@ Authors: Claudio Merola
 function Start-ARIExtraReports {
     Param($File, $Quotas, $SecurityCenter, $SkipPolicy, $SkipAdvisory, $IncludeCosts, $TableStyle, $HtmlReport, $ReportCache, $SkipExcel)
 
-    # DXC fork: the job results below are consumed once, so the HTML report and the snapshot keep their own copy
+    # Luxoft fork: the job results below are consumed once, so the HTML report and the snapshot keep their own copy
     # next to the cache. With -SkipExcel the jobs are still received, only the workbook sheets are not written.
     # Values are neutralised (F-02) after that copy is saved, so only the workbook sees the changed text.
     $KeepForHtml = ([bool]$HtmlReport -and $ReportCache)

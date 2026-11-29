@@ -1,4 +1,4 @@
-# Pinned dependencies of the DXC Luxoft fork of Azure Resource Inventory.
+# Pinned dependencies of the Luxoft fork of Azure Resource Inventory.
 #
 # These are the versions that were current on the PowerShell Gallery on 2026-11-29. They were recorded from the
 # gallery listing; no run against a live tenant has been made with exactly this set yet. Change a version here

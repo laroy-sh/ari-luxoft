@@ -8,9 +8,9 @@ Three versions were available when the report was built.
 
 The first is the DXC presentation identity, taken from the DACH Town Hall deck of October 2026. It is a system for slides: a fixed 1152 by 648 canvas, headlines in upper-case GT Standard Bold, no shadows, and a rule that the coral accent is never used for text on the cream background. It is the right source for a deck about the inventory and the wrong one for a data-dense page that scrolls, so it was not applied to the report. Its rule about coral text was adopted anyway, since it is a contrast rule and holds for any medium: the report uses Melon for rules, bars and badges and never for running text on Canvas.
 
-The second is the DXC Technology parent system. It shares its tokens with the Luxoft system and carries the parent DXC marks. The report uses it for the `-HtmlBrand 'DXC'` variant: the parent mark in the header and "DXC" in place of "DXC Luxoft" in the eyebrow and the footer.
+The second is the DXC Technology parent system. It shares its tokens with the Luxoft system and carries the parent DXC marks. It was not applied either: the report has one brand, and that is the Luxoft one.
 
-The third is the DXC Luxoft system, with the co-brand lockup. It is the default, since the fork is a Luxoft engineering tool.
+The third is the DXC Luxoft system, with the co-brand lockup. It is the one the report uses. The logo in the header is that official lockup, unchanged; everything the report says in words says Luxoft, in the eyebrow, in the footer and in the file's metadata.
 
 ## What was taken from the system
 
@@ -20,7 +20,7 @@ Type: GT Standard L Extended for the display sizes and Inter for everything else
 
 Components: the card, the pill button in its filled and outlined forms, the badge, the input field and the data table, with the system's radii and spacing scale. The header band has the gradient hairline along its top edge. There are no icons anywhere, which is a rule of the system and also keeps the file free of an icon font.
 
-Footer: the sensitivity label, and "© 2026 DXC Technology Company. All rights reserved."
+Footer: the tool name and version, and the sensitivity label when one was asked for. There is no copyright line; the fork is a personal project under the upstream MIT licence.
 
 ## The typeface licence
 

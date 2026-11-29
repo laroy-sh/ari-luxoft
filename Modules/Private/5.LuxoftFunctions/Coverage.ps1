@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Collection coverage log for the DXC Luxoft fork.
+Collection coverage log for the Luxoft fork.
 
 .DESCRIPTION
 Upstream ARI writes failed REST calls, missing tokens and skipped collections to the debug stream only, so a
@@ -11,7 +11,7 @@ Only instrumented code paths report here. Resource Graph returns the resources t
 silent about the rest, so a missing permission on a resource type does not appear as a gap.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Initialize-ARICoverage {

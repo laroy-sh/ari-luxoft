@@ -1,6 +1,6 @@
-# microsoft/ARI - security due diligence before the DXC Luxoft fork
+# microsoft/ARI - security due diligence before the Luxoft fork
 
-Review date: 29 November 2026. Reviewed: microsoft/ARI at commit 9378d2c, module version 3.6.16. Author: Laroy Shtotland, Lead Cloud Security Architect, Luxoft (a DXC company).
+Review date: 29 November 2026. Reviewed: microsoft/ARI at commit 9378d2c, module version 3.6.16. Author: Laroy Shtotland.
 
 This is the review that was done before the fork was taken, followed by the status of each finding in the fork. The review text describes the upstream code as it was found; it has been left as written, apart from one correction noted at the end. What the fork did about each finding is summarised in the last section and described in full in [fixes.md](fixes.md).
 
@@ -13,7 +13,7 @@ The repository is fit to fork and to use for read-only inventory, provided five 
 
 The high finding is about how the tool is delivered, not about what it does. By default every interactive run updates the module from the PowerShell Gallery after sign-in, so the code that holds the operator's token is not necessarily the code that was reviewed. The four medium findings concern the Excel output, the handling of a service principal secret, the default output folder on shared Windows hosts and a change to the local Azure sign-in configuration that is not always undone.
 
-The conditions for use are these. First, turn the self-update off and run only from a pinned internal copy of the fork. Second, run it with an identity that holds Reader and nothing more, and never pass a secret on the command line - use a managed identity, a federated credential or a certificate. Third, write the output to a protected folder and handle every report as DXC Confidential, because an inventory is reconnaissance-grade material. Fourth, when tags are included, either use the HTML report or neutralise formulas before the Excel file is written. Fifth, give the fork its own CI with PSScriptAnalyzer, a secret scan and tests before the first client run.
+The conditions for use are these. First, turn the self-update off and run only from a pinned internal copy of the fork. Second, run it with an identity that holds Reader and nothing more, and never pass a secret on the command line - use a managed identity, a federated credential or a certificate. Third, write the output to a protected folder and handle every report as confidential, because an inventory is reconnaissance-grade material. Fourth, when tags are included, either use the HTML report or neutralise formulas before the Excel file is written. Fifth, give the fork its own CI with PSScriptAnalyzer, a secret scan and tests before the first client run.
 
 ## Scope and method
 
@@ -110,7 +110,7 @@ Finally, the review says nothing about the accuracy or completeness of the inven
 
 ## Status of the findings in the fork
 
-All ten findings have been addressed in the fork as of version 3.6.16-dxc1. "Tested" below means that the test suite in tests/Invoke-ARITests.ps1 exercises the changed code; it does not mean the change has been seen working against a live tenant, because the fork has not been run against one yet.
+All ten findings have been addressed in the fork as of version 3.6.16-luxoft1. "Tested" below means that the test suite in tests/Invoke-ARITests.ps1 exercises the changed code; it does not mean the change has been seen working against a live tenant, because the fork has not been run against one yet.
 
 | ID | Status | Change | Evidence |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ All ten findings have been addressed in the fork as of version 3.6.16-dxc1. "Tes
 | F-09 | Fixed in part | The loader resolves the Modules folder on case-sensitive file systems. A test suite with 40 tests and a CI workflow on Linux and Windows exist. Dependencies are pinned in a lock file and the versions in use are recorded in each manifest. The manifest no longer exports wildcards. The dead download-and-execute block is deleted. A release build writes a hash for every file and can sign scripts and the release manifest. | Tested, except Authenticode signing and publishing. PSScriptAnalyzer runs on fork-owned files only; the upstream files have not been cleaned up. Releases are not yet signed, because no code-signing certificate has been assigned. |
 | F-10 | Fixed, Excel part not yet verified | Cache cleanup removes only .json and .htmlextra files directly in the cache folder. Only Excel automation processes that were not running when the run started are stopped. | Cache cleanup is tested. The Excel process handling needs Windows with Excel. |
 
-The five conditions for use in the verdict stand as follows. The self-update is gone and the fork runs from a checkout or a release build. The tool still needs an identity with read access only; a generated custom role narrower than Reader is in deploy/ari-inventory-reader.role.json and has yet to be compared with Reader on a real tenant. The default output folder is protected and the HTML report is labelled DXC Confidential unless told otherwise. Formulas are neutralised in the workbook and inert in the HTML report. The fork has its own CI with tests and with PSScriptAnalyzer on its own files; a secret scan in CI is not set up yet and should be enabled in the repository settings (GitHub secret scanning and push protection).
+The five conditions for use in the verdict stand as follows. The self-update is gone and the fork runs from a checkout or a release build. The tool still needs an identity with read access only; a generated custom role narrower than Reader is in deploy/ari-inventory-reader.role.json and has yet to be compared with Reader on a real tenant. The default output folder is protected, and the HTML report can carry a classification label (-HtmlSensitivity); it prints none by default, so handling the output as confidential is up to the operator. Formulas are neutralised in the workbook and inert in the HTML report. The fork has its own CI with tests and with PSScriptAnalyzer on its own files; a secret scan in CI is not set up yet and should be enabled in the repository settings (GitHub secret scanning and push protection).
 
 ## Open items
 

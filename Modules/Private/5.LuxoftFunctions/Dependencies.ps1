@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Dependency lock check for the DXC Luxoft fork.
+Dependency lock check for the Luxoft fork.
 
 .DESCRIPTION
 The module manifest names its dependencies without versions, as upstream does, so that it loads next to
@@ -8,7 +8,7 @@ whatever Az version an administrator already has. The versions the fork was revi
 recorded in dependencies.lock.psd1. Get-ARIDependencyState compares that file with what is loaded or installed.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Get-ARIDependencyState {

@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Runs PSScriptAnalyzer over the files the DXC Luxoft fork added, and fails on errors.
+Runs PSScriptAnalyzer over the files the Luxoft fork added, and fails on errors.
 
 .DESCRIPTION
 Only fork-owned files are analysed. The upstream files carry several thousand findings of their own (review
@@ -17,7 +17,7 @@ if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
     exit 2
 }
 $Targets = @(
-    Get-ChildItem -Path (Join-Path $RepoRoot 'Modules' 'Private' '5.DxcFunctions') -Filter '*.ps1' -File
+    Get-ChildItem -Path (Join-Path $RepoRoot 'Modules' 'Private' '5.LuxoftFunctions') -Filter '*.ps1' -File
     Get-Item -LiteralPath (Join-Path $RepoRoot 'Modules' 'Private' '3.ReportingFunctions' 'Export-ARIHtmlReport.ps1')
     Get-ChildItem -Path (Join-Path $RepoRoot 'tools') -Filter '*.ps1' -File
     Get-ChildItem -Path (Join-Path $RepoRoot 'tests') -Filter '*.ps1' -File

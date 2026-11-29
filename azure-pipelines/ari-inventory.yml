@@ -28,7 +28,7 @@ pool:
 variables:
   azureServiceConnection: 'ARI-ServiceConnection' # Replace with your service connection name
 
-# DXC fork (F-08). Differences from the upstream sample:
+# Luxoft fork (F-08). Differences from the upstream sample:
 #  - the module is imported from this checkout, not installed from the PowerShell Gallery, so the pipeline runs
 #    the reviewed fork and not whatever the gallery serves that day;
 #  - dependencies are installed at the versions in dependencies.lock.psd1;
@@ -41,7 +41,7 @@ steps:
   persistCredentials: false
 
 - task: AzurePowerShell@5
-  displayName: 'Run Azure Resource Inventory (DXC Luxoft fork)'
+  displayName: 'Run Azure Resource Inventory (Luxoft fork)'
   inputs:
     azureSubscription: $(azureServiceConnection)
     azurePowerShellVersion: 'LatestVersion'

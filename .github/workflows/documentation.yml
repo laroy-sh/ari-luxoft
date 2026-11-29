@@ -17,7 +17,7 @@ on:
       - '.github/workflows/documentation.yml'
   workflow_dispatch:
 
-# DXC fork (F-08): read-only by default; only the deploy job of the upstream repository may write.
+# Luxoft fork (F-08): read-only by default; only the deploy job of the upstream repository may write.
 permissions:
   contents: read
 

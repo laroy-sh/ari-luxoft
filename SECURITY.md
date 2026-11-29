@@ -1,10 +1,10 @@
 # Security Policy
 
-## DXC Luxoft fork
+## Luxoft fork
 
-This repository is a fork of microsoft/ARI maintained by DXC Luxoft. A problem in code the fork added or changed (anything marked "DXC fork", and everything under `Modules/Private/5.DxcFunctions`, `tools`, `tests` and `docs/dxc`) should be reported to the maintainer of this repository through a private GitHub security advisory on this repository, not through a public issue. A problem in unchanged upstream code should be reported to Microsoft as described below, and to the maintainer of the fork as well so that the fork can be fixed without waiting for upstream.
+This repository is a personal fork of microsoft/ARI maintained by Laroy Shtotland. A problem in code the fork added or changed (anything marked "Luxoft fork", and everything under `Modules/Private/5.LuxoftFunctions`, `tools`, `tests` and `docs/luxoft`) should be reported to the maintainer of this repository through a private GitHub security advisory on this repository, not through a public issue. A problem in unchanged upstream code should be reported to Microsoft as described below, and to the maintainer of the fork as well so that the fork can be fixed without waiting for upstream.
 
-The security review that preceded the fork, and the status of its findings, is in [docs/dxc/security-review.md](docs/dxc/security-review.md).
+The security review that preceded the fork, and the status of its findings, is in [docs/luxoft/security-review.md](docs/luxoft/security-review.md).
 
 The rest of this file is the upstream policy, unchanged.
 

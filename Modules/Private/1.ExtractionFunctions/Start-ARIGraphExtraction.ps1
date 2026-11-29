@@ -22,7 +22,7 @@ Function Start-ARIGraphExtraction {
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Extractor function')
 
-    # DXC fork (F-07): these four values are placed inside quoted strings of the Resource Graph queries below,
+    # Luxoft fork (F-07): these four values are placed inside quoted strings of the Resource Graph queries below,
     # so the query text uses escaped copies. The original parameters are passed on unchanged.
     $KqlResourceGroup = @($ResourceGroup | Where-Object { $_ } | ForEach-Object { ConvertTo-ARIKqlLiteral -Value ([string]$_) })
     $KqlTagKey = if (![string]::IsNullOrEmpty($TagKey)) { ConvertTo-ARIKqlLiteral -Value ([string]$TagKey) }

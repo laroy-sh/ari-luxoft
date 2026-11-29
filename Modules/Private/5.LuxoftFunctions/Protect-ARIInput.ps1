@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Input and output hardening helpers for the DXC Luxoft fork.
+Input and output hardening helpers for the Luxoft fork.
 
 .DESCRIPTION
 Protect-ARISpreadsheetRows stops tenant-controlled text from becoming a live formula in the Excel report
@@ -9,7 +9,7 @@ query string (review finding F-07). Test-ARITrustedArmUri checks a pagination li
 sent to it (review finding F-06).
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Protect-ARISpreadsheetValue {

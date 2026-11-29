@@ -28,7 +28,7 @@ function Get-ARIUnsupportedData {
             $header = @{
                 'Authorization' = 'Bearer ' + $TokenData
             }
-            # DXC fork (F-06): send the token to the Resource Manager endpoint of the signed-in cloud.
+            # Luxoft fork (F-06): send the token to the Resource Manager endpoint of the signed-in cloud.
             # Upstream always called management.azure.com, also for the US Government and China clouds.
             $ArmUrl = (Get-AzContext -Debug:$false).Environment.ResourceManagerUrl.TrimEnd('/')
         }

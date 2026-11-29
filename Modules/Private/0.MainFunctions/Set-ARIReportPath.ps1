@@ -20,7 +20,7 @@ Authors: Claudio Merola
 function Set-ARIReportPath {
     Param($ReportDir)
 
-    # DXC fork (F-04): the default is the user's profile on every platform. Upstream used C:\AzureResourceInventory,
+    # Luxoft fork (F-04): the default is the user's profile on every platform. Upstream used C:\AzureResourceInventory,
     # which other local users of a shared Windows host can read and modify.
     $IsDefault = $false
     if ($ReportDir)

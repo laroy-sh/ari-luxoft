@@ -52,7 +52,7 @@ function Set-ARIFolder {
     try {
         if ((Test-Path -Path $DefaultPath -PathType Container) -eq $false) {
             New-Item -Type Directory -Force -Path $DefaultPath | Out-Null
-            # DXC fork (F-04): a default folder this run creates is closed to other users. A folder passed with
+            # Luxoft fork (F-04): a default folder this run creates is closed to other users. A folder passed with
             # -ReportDir, or one that already existed, is left as its owner set it up.
             if ($Harden) { Protect-ARIFolder -Path $DefaultPath }
         }

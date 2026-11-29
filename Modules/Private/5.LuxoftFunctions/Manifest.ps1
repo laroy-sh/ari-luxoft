@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Evidence manifest for the DXC Luxoft fork.
+Evidence manifest for the Luxoft fork.
 
 .DESCRIPTION
 New-ARIEvidenceManifest writes a JSON file that lists every output of a run with its size and SHA-256 hash,
@@ -14,7 +14,7 @@ A hash proves that a file is unchanged since the manifest was written. Only the 
 to a signer; without one, anyone able to change a report can also rewrite the manifest.
 
 .COMPONENT
-This PowerShell Module is part of Azure Resource Inventory (ARI) - DXC Luxoft fork.
+This PowerShell Module is part of Azure Resource Inventory (ARI) - Luxoft fork.
 #>
 
 function Get-ARIFileSha256 {

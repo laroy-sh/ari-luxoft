@@ -1,6 +1,6 @@
 <#
 .Synopsis
-Builds a release of the DXC Luxoft fork for an internal PowerShell repository.
+Builds a release of the Luxoft fork for an internal PowerShell repository.
 
 .DESCRIPTION
 Runs the test suite, copies the module files into a clean folder named after the version, optionally signs every
@@ -16,7 +16,7 @@ needs Windows and a code-signing certificate, and Publish-PSResource, which need
 .EXAMPLE
 pwsh ./tools/New-ARIRelease.ps1 -OutDir ./out
 .EXAMPLE
-pwsh ./tools/New-ARIRelease.ps1 -OutDir .\out -CodeSigningCertificate (Get-Item Cert:\CurrentUser\My\<thumbprint>) -Repository DxcInternal
+pwsh ./tools/New-ARIRelease.ps1 -OutDir .\out -CodeSigningCertificate (Get-Item Cert:\CurrentUser\My\<thumbprint>) -Repository LuxoftInternal
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
@@ -31,7 +31,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path $PSScriptRoot -Parent
-. (Join-Path $RepoRoot 'Modules' 'Private' '5.DxcFunctions' 'Manifest.ps1')
+. (Join-Path $RepoRoot 'Modules' 'Private' '5.LuxoftFunctions' 'Manifest.ps1')
 
 if (-not $SkipTests) {
     & (Join-Path $RepoRoot 'tests' 'Invoke-ARITests.ps1')

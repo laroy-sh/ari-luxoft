@@ -1,6 +1,6 @@
-# Azure Resource Inventory - DXC Luxoft fork
+# Azure Resource Inventory - Luxoft fork
 
-This repository is a fork of [microsoft/ARI](https://github.com/microsoft/ARI), the PowerShell module that reads an Azure estate through Azure Resource Graph and the Azure Resource Manager API and writes it out as an Excel workbook and a draw.io diagram. The fork was taken from upstream commit 9378d2c of 18 November 2026, module version 3.6.16, and identifies itself as 3.6.16-dxc1. The upstream README is kept unchanged as [README.upstream.md](README.upstream.md); everything it says about scopes, parameters and the Excel report still applies unless this page says otherwise.
+This repository is a fork of [microsoft/ARI](https://github.com/microsoft/ARI), the PowerShell module that reads an Azure estate through Azure Resource Graph and the Azure Resource Manager API and writes it out as an Excel workbook and a draw.io diagram. The fork was taken from upstream commit 9378d2c of 18 November 2026, module version 3.6.16, and identifies itself as 3.6.16-luxoft1. The upstream README is kept unchanged as [README.upstream.md](README.upstream.md); everything it says about scopes, parameters and the Excel report still applies unless this page says otherwise.
 
 The fork exists for three reasons. The Excel report is hard to read and hard to hand to a client, so the fork adds a self-contained HTML report in the DXC Luxoft design. A security review done before forking found ten issues in the upstream code, and the fork fixes them. And an inventory that is going to be used as audit evidence needs a few things upstream does not have: a way to see what changed since the last run, findings tied to control frameworks, an honest account of what the run could not read, and a way to show later that a report is the one the run produced.
 
@@ -8,15 +8,15 @@ The fork exists for three reasons. The Excel report is hard to read and hard to 
 
 The fork has not yet been run against a live Azure tenant. It was built and tested in an environment with PowerShell 7.4 on Linux and no Azure sign-in, no Az modules and no ImportExcel. What that means in practice is set out under [What is tested and what is not](#what-is-tested-and-what-is-not). The short version: the HTML report, the checks, the snapshot and drift comparison, the manifest and the security fixes are covered by a test suite that runs the real code, including one real upstream inventory module; a full `Invoke-ARI` run, the Excel workbook and everything that is specific to Windows are not. Do one supervised run against a test subscription, with the Excel report and without it, before the first client engagement.
 
-Every report this tool writes is a map of an estate: names, addresses, firewall settings, public endpoints. Treat the output as DXC Confidential unless the client has agreed otherwise, which is also the label the HTML report prints by default.
+Every report this tool writes is a map of an estate: names, addresses, firewall settings, public endpoints. The fork is a public project; what it writes about a tenant is not public material and should be handled the way the owner of that tenant classifies it. The HTML report prints no classification of its own unless `-HtmlSensitivity` asks for one.
 
 ## Quick start
 
 The fork is used from a checkout or from an internal release, never from the PowerShell Gallery. The gallery package with the same name is the upstream module and does not contain any of this.
 
 ```powershell
-git clone https://github.com/laroy-sh/ari-dxc-luxoft.git
-cd ari-dxc-luxoft
+git clone https://github.com/laroy-sh/ari-luxoft.git
+cd ari-luxoft
 
 # Installs exactly the versions in dependencies.lock.psd1. Leave ImportExcel out if you only want the HTML report.
 ./tools/Install-ARIDependencies.ps1 -SkipOptional
@@ -50,13 +50,13 @@ The inventory modules are never executed a second time to build the report. The 
 
 ### The design
 
-The report follows the DXC Luxoft design system: the Canvas background, Midnight Blue for text and the header band, Melon and Royal as accents, GT Standard L Extended for display type and Inter for body text, the eyebrow with the melon rule, pill badges and buttons, and no icons. `-HtmlBrand 'DXC'` switches to the parent mark and drops the co-brand wording; `-HtmlSensitivity` sets the label printed top right and in the footer.
+The report follows the DXC Luxoft design system: the Canvas background, Midnight Blue for text and the header band, Melon and Royal as accents, GT Standard L Extended for display type and Inter for body text, the eyebrow with the melon rule, pill badges and buttons, and no icons. The logo in the header is the official DXC Luxoft lockup; the text of the report says Luxoft. `-HtmlSensitivity` prints an optional label top right and in the footer.
 
-GT Standard L Extended is a licensed typeface and is not in this repository. If the OTF files are placed in `Modules/Private/3.ReportingFunctions/HtmlReport/fonts/` they are embedded in the report; without them the display type falls back to Inter, which is included under the SIL Open Font License. The file pattern is listed in `.gitignore` so the licensed files cannot be committed by accident, and the release script leaves them out unless told otherwise. More on the three design-system versions that were reviewed, and on a defect found in the supplied logo file, is in [docs/dxc/design.md](docs/dxc/design.md).
+GT Standard L Extended is a licensed typeface and is not in this repository. If the OTF files are placed in `Modules/Private/3.ReportingFunctions/HtmlReport/fonts/` they are embedded in the report; without them the display type falls back to Inter, which is included under the SIL Open Font License. The file pattern is listed in `.gitignore` so the licensed files cannot be committed by accident, and the release script leaves them out unless told otherwise. More on the three design-system versions that were reviewed, and on a defect found in the supplied logo file, is in [docs/luxoft/design.md](docs/luxoft/design.md).
 
 ### Security fixes
 
-All ten findings of the review are addressed. The review itself, with the status of each finding, is in [docs/dxc/security-review.md](docs/dxc/security-review.md), and [docs/dxc/fixes.md](docs/dxc/fixes.md) describes each change, why it was made that way and how it is tested.
+All ten findings of the review are addressed. The review itself, with the status of each finding, is in [docs/luxoft/security-review.md](docs/luxoft/security-review.md), and [docs/luxoft/fixes.md](docs/luxoft/fixes.md) describes each change, why it was made that way and how it is tested.
 
 | Finding | Severity | What the fork does |
 | --- | --- | --- |
@@ -75,11 +75,11 @@ Three of these change behaviour an existing user will notice. Reports no longer 
 
 ### Five additions
 
-Each of these is described with examples in [docs/dxc/features.md](docs/dxc/features.md).
+Each of these is described with examples in [docs/luxoft/features.md](docs/luxoft/features.md).
 
 Drift between runs. `-Snapshot` writes the inventory, the findings and the collection gaps of a run as one JSON file. `-CompareWith <snapshot>` compares the current run with an earlier snapshot of the same tenant and reports resources added, removed and changed, with the field and the value before and after, and findings that are new or gone. The comparison appears as a panel on the overview and as a Changes sheet, and is also written as a JSON file. Counters and power states that move without anyone touching the configuration are ignored by default.
 
-Checks mapped to controls. The highlight rules of the Excel report lived in 86 separate module files as cell-colouring instructions. The fork adds one declarative file, [checks.json](Modules/Private/5.DxcFunctions/Data/checks.json), with 34 checks. Each has an identifier, a severity, a one-line reason, and references to the Microsoft cloud security benchmark v2, to CIS Controls v8.1 through Microsoft's own mapping, and to the measures of NIS 2 Article 21(2). A different file can be supplied with `-ChecksFile`. The old highlight rules are still shown, as informational badges, wherever no check covers the same column.
+Checks mapped to controls. The highlight rules of the Excel report lived in 86 separate module files as cell-colouring instructions. The fork adds one declarative file, [checks.json](Modules/Private/5.LuxoftFunctions/Data/checks.json), with 34 checks. Each has an identifier, a severity, a one-line reason, and references to the Microsoft cloud security benchmark v2, to CIS Controls v8.1 through Microsoft's own mapping, and to the measures of NIS 2 Article 21(2). A different file can be supplied with `-ChecksFile`. The old highlight rules are still shown, as informational badges, wherever no check covers the same column.
 
 A run without Excel. `-SkipExcel` leaves out the workbook and with it ImportExcel, its bundled EPPlus library, and the Excel automation the upstream tool uses for formatting. This is the recommended way to run the fork on a server or in a pipeline. It also takes the formula-injection finding off the table entirely, since no workbook is written.
 
@@ -92,8 +92,7 @@ Evidence integrity. Every run writes a manifest listing each output file with it
 | Parameter | Effect |
 | --- | --- |
 | `-HtmlReport` (alias `-Html`) | Also writes the HTML report. |
-| `-HtmlSensitivity` | Label on the report: DXC Public, DXC Internal, DXC Confidential (default) or DXC Restricted. |
-| `-HtmlBrand` | DXC Luxoft (default) or DXC. |
+| `-HtmlSensitivity` | Optional label on the report: Public, Internal, Confidential or Restricted. Without it the report carries no label. |
 | `-SkipExcel` (alias `-NoExcel`) | Does not build the workbook. Implies `-HtmlReport`. |
 | `-Snapshot` | Writes the snapshot file. |
 | `-CompareWith` (alias `-Baseline`) | Path of an earlier snapshot to compare with. Implies `-Snapshot`. |
@@ -152,18 +151,18 @@ Fork-owned code is kept apart from upstream code wherever that was possible, to 
 
 | Path | Content |
 | --- | --- |
-| `Modules/Private/5.DxcFunctions/` | Checks, snapshot and drift, coverage, manifest, dependency state, input protection, and the function that produces the fork's outputs. |
-| `Modules/Private/5.DxcFunctions/Data/checks.json` | The checks and the control catalogue. |
+| `Modules/Private/5.LuxoftFunctions/` | Checks, snapshot and drift, coverage, manifest, dependency state, input protection, and the function that produces the fork's outputs. |
+| `Modules/Private/5.LuxoftFunctions/Data/checks.json` | The checks and the control catalogue. |
 | `Modules/Private/3.ReportingFunctions/Export-ARIHtmlReport.ps1` | Reads the cache and writes the HTML file. |
 | `Modules/Private/3.ReportingFunctions/HtmlReport/` | The report template, the logos and the Inter typeface. |
 | `dependencies.lock.psd1` | Pinned dependency versions. |
 | `deploy/ari-inventory-reader.role.json` | The generated custom role. |
 | `tools/` | Dependency installer, role generator, sample generator, release build and release check. |
 | `tests/` | The test suite and the lint script. |
-| `docs/dxc/` | Security review, fixes, features, release procedure, design notes. |
-| `.github/workflows/dxc-ci.yml` | CI for the fork. |
+| `docs/luxoft/` | Security review, fixes, features, release procedure, design notes. |
+| `.github/workflows/luxoft-ci.yml` | CI for the fork. |
 
-Twenty-nine upstream files were changed. In each, the changed lines carry a comment that begins with "DXC fork", with the finding number where there is one, so `git grep "DXC fork"` lists every place the fork departs from upstream.
+Twenty-nine upstream files were changed. In each, the changed lines carry a comment that begins with "Luxoft fork", with the finding number where there is one, so `git grep "Luxoft fork"` lists every place the fork departs from upstream.
 
 ## Keeping up with upstream
 
@@ -174,7 +173,7 @@ git merge upstream/main
 ./tests/Invoke-ARITests.ps1
 ```
 
-A merge is the moment to re-read what upstream changed, because upstream changes are no longer pulled in at run time. The tests will catch a module that no longer yields columns, a check that points at a renamed column, a reappearing update call and a new unscoped sign-in setting. The release procedure, including signing and an internal repository, is in [docs/dxc/release.md](docs/dxc/release.md).
+A merge is the moment to re-read what upstream changed, because upstream changes are no longer pulled in at run time. The tests will catch a module that no longer yields columns, a check that points at a renamed column, a reappearing update call and a new unscoped sign-in setting. The release procedure, including signing and an internal repository, is in [docs/luxoft/release.md](docs/luxoft/release.md).
 
 ## Reporting the findings upstream
 
@@ -182,6 +181,6 @@ The findings in the review apply to the upstream project as well, and at the tim
 
 ## Licence and attribution
 
-The upstream project is published under the MIT licence, copyright of its authors, and the fork keeps that licence and notice ([LICENSE](LICENSE)). The Inter typeface is included under the SIL Open Font License; the licence text is next to the font file. The DXC and DXC Luxoft marks are trademarks of DXC Technology Company and are included for use on DXC Luxoft deliverables only.
+The upstream project is published under the MIT licence, copyright of its authors, and the fork keeps that licence and notice ([LICENSE](LICENSE)). The Inter typeface is included under the SIL Open Font License; the licence text is next to the font file. The report carries the DXC Luxoft logo and follows the DXC Luxoft design system because the maintainer uses the tool in his work at Luxoft; the logo belongs to its owner and is not covered by the licence of this repository.
 
-This fork is not a Microsoft product and is not endorsed by Microsoft. It is also not an official DXC Technology product; it is an internal engineering tool.
+This is a personal fork maintained by Laroy Shtotland. It is not a Microsoft product and is not endorsed by Microsoft, and it is not an official product of Luxoft.

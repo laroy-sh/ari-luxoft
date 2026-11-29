@@ -1,8 +1,8 @@
-# Security fixes in the DXC Luxoft fork
+# Security fixes in the Luxoft fork
 
 This document describes what the fork changed for each finding of the [security review](security-review.md): what the upstream code did, what the fork does instead, what an operator will notice, and how the change is tested. File paths are relative to the repository root. Line numbers in the review refer to upstream commit 9378d2c; this document names functions instead, because the lines have moved.
 
-Every changed place in an upstream file carries a comment that begins with "DXC fork", followed by the finding number where there is one. `git grep "DXC fork"` lists them all.
+Every changed place in an upstream file carries a comment that begins with "Luxoft fork", followed by the finding number where there is one. `git grep "Luxoft fork"` lists them all.
 
 A word on what "tested" means here. The test suite in `tests/Invoke-ARITests.ps1` imports the module and calls the changed functions. Where a function calls an Azure cmdlet, the test replaces the cmdlet with a stub. That shows the fork's logic does what it is meant to do. It does not show the change working against Azure, because the fork has not yet been run against a tenant. Where a fix has a part that only a real run or a Windows host can confirm, the section says so.
 
@@ -12,7 +12,7 @@ Upstream `Invoke-ARI` called `Update-Module` or `Update-PSResource` for its own 
 
 The fork removes the block. Nothing in the module updates, installs or downloads code. `-NoAutoUpdate` is still accepted, so existing scripts and pipelines keep working, and it has no effect. New upstream versions arrive when a maintainer merges them into this repository, reads what changed, runs the tests and builds a release; the procedure is in [release.md](release.md).
 
-There is one consequence to be aware of. The fork keeps the module name `AzureResourceInventory`, because the code refers to it in many places. On a machine where the upstream module is also installed from the gallery, `Import-Module AzureResourceInventory` by name may load either one. Import the fork by path, or publish it to an internal repository and make sure the public gallery is not a registered source for this name. `(Get-Module AzureResourceInventory).PrivateData.PSData.Prerelease` returns `dxc1` on the fork, and the HTML report and the manifest print `3.6.16-dxc1`.
+There is one consequence to be aware of. The fork keeps the module name `AzureResourceInventory`, because the code refers to it in many places. On a machine where the upstream module is also installed from the gallery, `Import-Module AzureResourceInventory` by name may load either one. Import the fork by path, or publish it to an internal repository and make sure the public gallery is not a registered source for this name. `(Get-Module AzureResourceInventory).PrivateData.PSData.Prerelease` returns `luxoft1` on the fork, and the HTML report and the manifest print `3.6.16-luxoft1`.
 
 Test: for every `.ps1` file under `Modules` and for the `.psm1`, the suite parses the file and checks that none of the commands it calls is `Update-Module`, `Update-PSResource`, `Install-Module`, `Install-PSResource`, `Save-Module`, `Invoke-Expression`, `iex` or `Start-BitsTransfer`, and that the text contains no `DownloadString` or `DownloadFile` call. A merge from upstream that brings the update back will fail this test.
 
@@ -20,7 +20,7 @@ Test: for every `.ps1` file under `Modules` and for the `.psm1`, the suite parse
 
 ImportExcel writes any string that starts with an equals sign as a formula, and upstream relied on that for one column of the Advisor sheet. Seventy-eight of the 87 `Export-Excel` calls under `InventoryModules` did not limit the conversion. Tag names and values, and a few other fields an ordinary tenant user can set, reach the workbook, so a user with tag-write rights could plant a formula that runs when an administrator opens the report.
 
-The fork adds `Protect-ARISpreadsheetValue` and `Protect-ARISpreadsheetRows` in `Modules/Private/5.DxcFunctions/Protect-ARIInput.ps1`. A string that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe in front, unless the whole string parses as a number, so `-5` and `+3.25` stay numbers and `=1+1` becomes text. `Start-ARIExcelJob` calls it on the rows of every inventory module before the module's reporting branch runs, and `Start-ARIExtraReports` calls it on the Defender for Cloud, Policy, Advisor and Subscriptions rows. The Advisor column `Annual Savings`, which ARI builds itself from a number, is exempt and stays a formula.
+The fork adds `Protect-ARISpreadsheetValue` and `Protect-ARISpreadsheetRows` in `Modules/Private/5.LuxoftFunctions/Protect-ARIInput.ps1`. A string that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets an apostrophe in front, unless the whole string parses as a number, so `-5` and `+3.25` stay numbers and `=1+1` becomes text. `Start-ARIExcelJob` calls it on the rows of every inventory module before the module's reporting branch runs, and `Start-ARIExtraReports` calls it on the Defender for Cloud, Policy, Advisor and Subscriptions rows. The Advisor column `Annual Savings`, which ARI builds itself from a number, is exempt and stays a formula.
 
 This approach was chosen over adding `-NoNumberConversion` to 78 module files because it is one change in two orchestration functions and none in the modules, which keeps merges from upstream small, and because it also covers the characters that matter when a sheet is later saved as CSV.
 
@@ -87,7 +87,7 @@ In `.github/workflows/azure-inventory.yml` the inputs now reach the script as en
 
 `azure-pipelines/ari-inventory.yml` was rewritten. It checks out this repository, installs the dependency versions from the lock file, imports the module from the checkout and not from the gallery, takes its parameters from environment variables, reuses the sign-in of the service connection, and runs with `-SkipExcel -Snapshot`. It has not been run in Azure Pipelines; try it in a test project first.
 
-The fork adds its own workflow, `.github/workflows/dxc-ci.yml`, which runs the tests on Linux and Windows and PSScriptAnalyzer on the fork's own files. It uses no secrets, has a read-only token, does not persist credentials after checkout and installs nothing.
+The fork adds its own workflow, `.github/workflows/luxoft-ci.yml`, which runs the tests on Linux and Windows and PSScriptAnalyzer on the fork's own files. It uses no secrets, has a read-only token, does not persist credentials after checkout and installs nothing.
 
 Test: every workflow file must declare permissions at the top level, every action must be pinned to a full commit hash, no script line may contain an input expression, the two upstream workflows must carry the repository condition, and the pipeline must not call `Install-Module` or paste a parameter into script text.
 
