@@ -55,9 +55,17 @@ Building and verifying are covered by the test suite.
 
 ## The Mac app and the Homebrew formula
 
-`tools/New-ARIMacApp.ps1` builds the Mac app; on macOS it also writes the disk image. The workflow "Luxoft fork release", started by hand from the Actions page on the main branch, runs the unit suite, builds the app and publishes a GitHub release tagged with the version, with the disk image, the zip and a file of their SHA-256 hashes attached. A version that has been released already is refused, so raise the version first.
+`tools/New-ARIMacApp.ps1` builds the Mac app; on macOS it also writes the disk image. The workflow "Luxoft fork release", started by hand from the Actions page on the main branch, runs the unit suite, builds the app and publishes a GitHub release tagged with the version, with the disk image, the zip, the Windows files described below and a file of their SHA-256 hashes attached. A version that has been released already is refused, so raise the version first.
 
 The Homebrew formula, `Formula/ari-luxoft.rb`, names a commit. After a change that should reach Homebrew users, set `revision` to the commit on main that contains the change and `version` to the version in the module manifest, in a pull request of its own; the CI job installs the formula from a tap and runs its test before it can be merged. The formula always trails the commit it names by one commit, since it cannot name the commit it is part of.
+
+## The Windows installer
+
+`tools/New-ARIWindowsApp.ps1` builds the Windows package: a folder laid out like the repository, a zip of it, and, on Windows with Inno Setup 6 installed, the installer from `app/windows/installer.iss`. The release workflow builds and tests the installer in a job of its own on a Windows runner and hands it to the publishing job, which attaches it and the zip to the release next to the Mac files and lists all four in the file of hashes.
+
+The installer identifies the program to Windows by the `AppId` in the installer script. It must stay the same from version to version, since it is what makes a newer installer update an existing installation and not install a second one.
+
+The installer is not signed. With a code-signing certificate, sign `ARI-Luxoft-<version>-setup.exe` after the build with `signtool sign /fd SHA256 /tr <timestamp server> /td SHA256`, and build the folder from a signed release so that the scripts inside carry Authenticode signatures too; the build script does neither on its own.
 
 ## Signing
 

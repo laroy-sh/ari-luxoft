@@ -1,0 +1,5 @@
+# Luxoft fork. Line endings of the two kinds of launcher, whatever the checkout settings of a machine are:
+# a shell script with carriage returns does not start, and command files are kept the way Windows writes them.
+*.sh  text eol=lf
+*.cmd text eol=crlf
+*.iss text eol=crlf

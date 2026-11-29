@@ -901,6 +901,81 @@ Test-Case 'Homebrew formula: pins one commit and carries the version of the modu
 }
 
 Write-Host ''
+Write-Host 'Windows package'
+
+Test-Case 'Windows package: the folder is complete, versioned and free of the licensed typeface' {
+    $Out = New-TestFolder 'win app'
+    $Build = & (Join-Path $RepoRoot 'tools' 'New-ARIWindowsApp.ps1') -OutDir $Out 3>$null
+    Assert-Equal ($Manifest.ModuleVersion + '-' + $Manifest.PrivateData.PSData.Prerelease) $Build.Version 'the package version is the module version with the fork label'
+    foreach ($Relative in 'AzureResourceInventory.psd1', 'AzureResourceInventory.psm1', 'dependencies.lock.psd1', 'LICENSE', 'app/Start-ARILuxoft.ps1', 'app/windows/ari-luxoft.cmd', 'app/windows/ari-luxoft-window.cmd', 'app/windows/AppIcon.ico', 'tools/Install-ARIDependencies.ps1', 'Modules/Public/PublicFunctions/Invoke-ARI.ps1', 'Modules/Private/5.LuxoftFunctions/Data/checks.json', 'Modules/Private/3.ReportingFunctions/HtmlReport/template.html') {
+        Assert-True (Test-Path -LiteralPath (Join-Path $Build.Stage $Relative)) "the folder contains $Relative"
+    }
+    Assert-Equal 0 @(Get-ChildItem -Path $Build.Stage -Recurse -Filter 'GT-Standard-*.otf').Count 'the licensed typeface is not in the folder'
+    foreach ($Name in 'ari-luxoft.cmd', 'ari-luxoft-window.cmd') {
+        $Text = [System.IO.File]::ReadAllText((Join-Path $Build.Stage 'app' 'windows' $Name))
+        Assert-True ($Text.Replace("`r`n", '') -notmatch '[\r\n]') "$Name has Windows line endings throughout"
+        Assert-True ($Text -notmatch '[^\x00-\x7F]') "$Name is plain ASCII"
+        # A label or a block in round brackets is what breaks in a command file that lost its carriage returns.
+        Assert-True ($Text -notmatch '(?m)^\s*:[A-Za-z]' -and $Text -notmatch '(?m)\(\s*$') "$Name has no labels and no multi-line blocks"
+        Assert-True ($Text -notmatch '(?i)\b(curl|bitsadmin|Invoke-WebRequest|iwr|certutil)\b') "$Name downloads nothing"
+    }
+    $Icon = [System.IO.File]::ReadAllBytes((Join-Path $Build.Stage 'app' 'windows' 'AppIcon.ico'))
+    Assert-True ($Icon[0] -eq 0 -and $Icon[1] -eq 0 -and $Icon[2] -eq 1 -and $Icon[3] -eq 0 -and $Icon[4] -ge 5) 'the icon file is an icon with several sizes'
+    Assert-True ($Build.ZipSha256 -match '^[0-9a-f]{64}$') 'the zip was written, with its hash'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $Zip = [System.IO.Compression.ZipFile]::OpenRead($Build.Zip)
+    try { $Names = @($Zip.Entries | ForEach-Object FullName) } finally { $Zip.Dispose() }
+    Assert-True ($Names -contains 'ARI Luxoft/app/windows/ari-luxoft.cmd' -and $Names -contains 'ARI Luxoft/AzureResourceInventory.psd1') 'the zip holds one folder, ARI Luxoft, with forward slashes in its paths'
+    Assert-Equal 0 @($Names | Where-Object { $_ -notlike 'ARI Luxoft/*' }).Count 'and nothing beside it'
+
+    # The installer script is checked against the folder it packs, on every system; compiling it needs Windows.
+    $Iss = [System.IO.File]::ReadAllText((Join-Path $RepoRoot 'app' 'windows' 'installer.iss'))
+    Assert-True ($Iss -match '(?m)^AppId=\{\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}\r?$') 'the installer has a fixed application ID'
+    Assert-True ($Iss -match '(?m)^PrivilegesRequired=lowest\r?$') 'it installs without administrator rights by default'
+    Assert-True ($Iss -notmatch '(?im)^\[(Run|UninstallRun|Registry|Code|INI)\]') 'it runs nothing, writes no registry values of its own and has no script section'
+    $Referenced = @([regex]::Matches($Iss, '\{(?:#SourceDir|app)\}\\([^";\r\n]+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne '*' } | Sort-Object -Unique)
+    Assert-True ($Referenced.Count -ge 3) 'the installer script names files of the folder'
+    foreach ($Relative in $Referenced) { Assert-True (Test-Path -LiteralPath (Join-Path $Build.Stage ($Relative -replace '\\', '/'))) "the installer script names $Relative, and the folder has it" }
+    if ($PSVersionTable.Platform -eq 'Unix') { Assert-True ($null -eq $Build.Installer) 'no installer is claimed where none can be built' }
+    $Refused = $false
+    if ($PSVersionTable.Platform -eq 'Unix') { try { & (Join-Path $RepoRoot 'tools' 'New-ARIWindowsApp.ps1') -OutDir $Out -RequireInstaller 3>$null | Out-Null } catch { $Refused = $true }; Assert-True $Refused 'and a build that requires the installer fails there' }
+}
+Test-Case 'Windows package: the launcher starts the guided run from a folder with a space and says when PowerShell is missing' {
+    if ($PSVersionTable.Platform -eq 'Unix') { return }
+    $Out = New-TestFolder 'win launcher'
+    $Build = & (Join-Path $RepoRoot 'tools' 'New-ARIWindowsApp.ps1') -OutDir $Out 3>$null
+    $Launcher = Join-Path $Build.Stage 'app' 'windows' 'ari-luxoft.cmd'
+    $Printed = & $Launcher -Version
+    Assert-Equal 0 $LASTEXITCODE 'the launcher ends cleanly'
+    Assert-Equal ('ari-luxoft ' + $Build.Version) ([string]$Printed) 'it reports the version of the module two folders up'
+    $Printed = & $Launcher -TenantID 'not a tenant' -NonInteractive
+    Assert-Equal 2 $LASTEXITCODE 'the exit code of the guided run comes back'
+    Assert-True (($Printed -join ' ') -like '*neither a tenant ID nor a domain name*') 'an argument with spaces arrives whole'
+
+    # A stand-in for PowerShell shows the command line the launcher builds.
+    $StandIn = Join-Path $Out 'stand in.cmd'
+    [System.IO.File]::WriteAllText($StandIn, "@echo ARGS:%*`r`n")
+    $Saved = @{ PATH = $env:PATH; ProgramFiles = $env:ProgramFiles; ProgramW6432 = $env:ProgramW6432 }
+    try {
+        $env:ARI_LUXOFT_PWSH = $StandIn
+        $Printed = & $Launcher -TenantID contoso.onmicrosoft.com
+        Assert-Equal ('ARGS:-NoLogo -NoProfile -File "' + (Join-Path $Build.Stage 'app' 'Start-ARILuxoft.ps1') + '" -TenantID contoso.onmicrosoft.com') ([string]$Printed).TrimEnd() 'PowerShell is started with the script of this folder, the path resolved and quoted'
+        Remove-Item Env:ARI_LUXOFT_PWSH
+        # Without PowerShell in PATH and in its usual folder the launcher has to stop and say what to install.
+        $env:PATH = Join-Path $env:SystemRoot 'System32'
+        $env:ProgramFiles = Join-Path $Out 'nothing here'
+        $env:ProgramW6432 = Join-Path $Out 'nothing here'
+        $Printed = & $Launcher -Version
+        Assert-Equal 1 $LASTEXITCODE 'without PowerShell the launcher stops'
+        Assert-True (($Printed -join ' ') -like '*PowerShell 7 was not found*') 'and says what to install'
+    }
+    finally {
+        $env:PATH = $Saved.PATH; $env:ProgramFiles = $Saved.ProgramFiles; $env:ProgramW6432 = $Saved.ProgramW6432
+        Remove-Item Env:ARI_LUXOFT_PWSH -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host ''
 $Failed = @($Script:Results | Where-Object { -not $_.Passed })
 $Total = ($Script:Results | Measure-Object -Property Seconds -Sum).Sum
 Write-Host ('{0} tests, {1} passed, {2} failed, {3:N1} s' -f $Script:Results.Count, ($Script:Results.Count - $Failed.Count), $Failed.Count, $Total)
