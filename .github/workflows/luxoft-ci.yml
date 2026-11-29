@@ -2,6 +2,7 @@
 # The test and lint jobs need nothing but PowerShell: no Azure sign-in, no secrets, no downloads.
 # The simulated-run job installs the pinned dependency modules from the PowerShell Gallery and then runs
 # Invoke-ARI end to end against invented data; it has no Azure sign-in and no secrets either.
+# The mac-app job builds the Mac app and its disk image and keeps them as a workflow artifact.
 # The token is read-only in every job.
 name: Luxoft fork CI
 
@@ -58,6 +59,52 @@ jobs:
       - name: Run Invoke-ARI against a simulated tenant
         shell: pwsh
         run: ./tests/Invoke-ARISimulatedRun.ps1
+
+  mac-app:
+    name: Mac app (build and check)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the app, the zip and the disk image
+        shell: pwsh
+        run: ./tools/New-ARIMacApp.ps1 -OutDir ./out | Format-List
+
+      # The checks below use the tools of macOS itself: the property list linter, the disk image verifier, and a
+      # mount of the image the way a user would open it. The launcher runs in its dry-run mode; opening Terminal
+      # from a double-click is the one step this job cannot observe.
+      - name: Check the bundle and the disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          plutil -lint "out/stage/ARI Luxoft.app/Contents/Info.plist"
+          hdiutil verify out/*.dmg
+          MOUNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" out/*.dmg
+          test -x "$MOUNT/ARI Luxoft.app/Contents/MacOS/ari-luxoft"
+          test -L "$MOUNT/Applications"
+          ARI_LUXOFT_DRYRUN=1 ARI_LUXOFT_SUPPORT="$RUNNER_TEMP/support" "$MOUNT/ARI Luxoft.app/Contents/MacOS/ari-luxoft"
+          pwsh -NoLogo -NoProfile -File "$MOUNT/ARI Luxoft.app/Contents/Resources/module/app/Start-ARILuxoft.ps1" -Version
+          # For the record only: what the system says about the signature and what Gatekeeper would decide.
+          # The app has no Developer ID, so a rejection by spctl is the expected answer and does not fail the job.
+          codesign --verify --deep --verbose=2 "$MOUNT/ARI Luxoft.app" 2>&1 || true
+          spctl --assess --type execute --verbose=2 "$MOUNT/ARI Luxoft.app" 2>&1 || true
+          hdiutil detach "$MOUNT"
+          shasum -a 256 out/*.dmg out/*.zip
+
+      - name: Keep the disk image and the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ari-luxoft-mac
+          path: |
+            out/*.dmg
+            out/*.zip
+          if-no-files-found: error
+          retention-days: 90
 
   lint:
     name: PSScriptAnalyzer (fork-owned files)
