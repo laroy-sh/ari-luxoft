@@ -111,51 +111,42 @@ function New-ARIHtmlSheet {
         $Data.Add($Cells)
     }
 
-    $RuleList = [System.Collections.Generic.List[object]]::new()
+    $Legacy = [System.Collections.Generic.List[object]]::new()
     foreach ($Rule in @($Rules)) {
-        $At = $Cols.IndexOf([string]$Rule.col)
-        if ($At -ge 0) { $RuleList.Add([ordered]@{ c = $At; op = $Rule.op; v = $Rule.v }) }
+        if ($Cols.Contains([string]$Rule.col)) { $Legacy.Add(@{ col = [string]$Rule.col; op = $Rule.op; v = $Rule.v; s = $Rule.s }) }
     }
+    $UniqueAt = $Cols.IndexOf('Resource U')
+    $Unique = if ($UniqueAt -ge 0) { $Total = 0; foreach ($Cells in $Data) { $Total += [int]$Cells[$UniqueAt] }; $Total } else { $Data.Count }
 
-    $Sheet = [ordered]@{ name = $Name; cat = $Category; kind = $Kind; cols = @($Cols); rules = @($RuleList); rows = @($Data) }
+    $Sheet = [ordered]@{ name = $Name; cat = $Category; kind = $Kind; cols = @($Cols); rows = @($Data); unique = $Unique; checks = @(); flags = @(); legacy = @($Legacy) }
     if ($Note) { $Sheet.note = $Note }
     if (-not $HasTag -and $Cols.Contains('Tag Name')) { $Sheet.note = (@($Sheet.note, 'Run with -IncludeTags to fill the tag columns') | Where-Object { $_ }) -join ' - ' }
     return $Sheet
 }
 
-function Export-ARIHtmlReport {
+function Get-ARIReportData {
+    <#
+    Reads the report cache and returns one sheet per inventory module that produced rows, followed by the
+    governance datasets (Advisor, Defender for Cloud, Policy, Subscriptions, Quota). Each sheet carries the
+    highlight rules of the Excel report under the key 'legacy'; Invoke-ARIChecks turns them into flags.
+    #>
     [CmdletBinding()]
     Param(
         [Parameter(Mandatory)][string]$ReportCache,
-        [Parameter(Mandatory)][string]$File,
-        [string]$InventoryModulesPath,
-        [string]$Title = 'Azure Resource Inventory',
-        [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
-        [string]$Sensitivity = 'DXC Confidential',
-        [string]$TenantID,
-        [string]$TenantName,
-        [string]$Scope,
-        [string]$RunBy,
-        [int]$SubscriptionCount,
-        [string]$Duration,
-        [string]$ModuleVersion,
-        [datetime]$Generated = (Get-Date)
+        [string]$InventoryModulesPath
     )
 
-    $Root = Join-Path $PSScriptRoot 'HtmlReport'
     if (-not $InventoryModulesPath) {
         $InventoryModulesPath = Join-Path (Get-Item $PSScriptRoot).Parent.Parent.FullName 'Public' 'InventoryModules'
     }
-    $Template = [System.IO.File]::ReadAllText((Join-Path $Root 'template.html'))
-
     $CategoryNames = @{
         'AI' = 'AI'; 'APIs' = 'Platform signals'; 'Analytics' = 'Analytics'; 'Compute' = 'Compute'; 'Container' = 'Containers'
         'Database' = 'Databases'; 'Hybrid' = 'Hybrid'; 'Integration' = 'Integration'; 'IoT' = 'IoT'; 'Management' = 'Management'
         'Monitoring' = 'Monitoring'; 'Network_1' = 'Network'; 'Network_2' = 'Network'; 'Security' = 'Security'; 'Storage' = 'Storage'; 'Web' = 'Web'
     }
 
-    Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Building HTML report from cache: ' + $ReportCache)
-    $Sheets = [System.Collections.Generic.List[object]]::new()
+    Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Reading report cache: ' + $ReportCache)
+    $Inventory = [System.Collections.Generic.List[object]]::new()
     $CacheFiles = @(Get-ChildItem -Path $ReportCache -Filter '*.json' -File -ErrorAction SilentlyContinue)
 
     foreach ($Folder in (Get-ChildItem -Path $InventoryModulesPath -Directory | Sort-Object Name)) {
@@ -169,20 +160,19 @@ function Export-ARIHtmlReport {
             if (-not $Rows) { continue }
             $ModuleMeta = Get-ARIHtmlModuleMeta -Path $Module.FullName
             $Sheet = New-ARIHtmlSheet -Name $ModuleMeta.SheetName -Category $Category -Kind 'inventory' -Columns $ModuleMeta.Columns -Rules $ModuleMeta.Rules -Rows $Rows
-            if ($Sheet) { $Sheets.Add($Sheet) }
+            if ($Sheet) { $Inventory.Add($Sheet) }
         }
     }
-    $Sorted = @($Sheets | Sort-Object { $_.cat }, { $_.name })
     $Sheets = [System.Collections.Generic.List[object]]::new()
-    foreach ($Sheet in $Sorted) { $Sheets.Add($Sheet) }
+    foreach ($Sheet in @($Inventory | Sort-Object { $_.cat }, { $_.name })) { $Sheets.Add($Sheet) }
 
     # Advisor, Policy, Defender for Cloud, Subscriptions and Quota are saved next to the cache by Start-ARIExtraReports.
     $Governance = @(
-        @{ File = 'Advisor';        Name = 'Advisor';            Rules = @(@{ col = 'Impact'; op = 'contains'; v = 'High' })
+        @{ File = 'Advisor';        Name = 'Advisor';            Rules = @(@{ col = 'Impact'; op = 'contains'; v = 'High'; s = 'high' })
            Columns = 'Subscription','Resource Group','Resource Type','Name','Detailed Type','Detailed Name','Category','Impact','Description','SKU','Term','Look-back Period','Quantity','Savings Currency','Annual Savings','Savings Region' }
-        @{ File = 'SecurityCenter'; Name = 'Defender for Cloud'; Rules = @(@{ col = 'Severity'; op = 'contains'; v = 'High' })
+        @{ File = 'SecurityCenter'; Name = 'Defender for Cloud'; Rules = @(@{ col = 'Severity'; op = 'contains'; v = 'High'; s = 'high' })
            Columns = 'Subscription','Resource Group','Resource Type','Resource Name','Categories','Control','Severity','Status','Remediation','Remediation Effort','User Impact','Threats' }
-        @{ File = 'Policy';         Name = 'Policy';             Rules = @(@{ col = 'Non Compliance Resources'; op = 'gt'; v = '0' })
+        @{ File = 'Policy';         Name = 'Policy';             Rules = @(@{ col = 'Non Compliance Resources'; op = 'gt'; v = '0'; s = 'medium' })
            Columns = 'Initiative','Initiative Non Compliance Resources','Initiative Non Compliance Policies','Policy','Policy Type','Effect','Compliance Resources','Non Compliance Resources','Unknown Resources','Exempt Resources','Policy Mode','Policy Version','Policy Deprecated','Policy Category' }
         @{ File = 'Subscriptions';  Name = 'Subscriptions';      Rules = @()
            Columns = 'Subscription','SubscriptionId','Resource Group','Location','Resource Type','Resources Count','Service Name','Currency','Cost','Detailed Cost','Year','Month' }
@@ -202,6 +192,54 @@ function Export-ARIHtmlReport {
         $Sheet = New-ARIHtmlSheet -Name $Item.Name -Category 'Governance' -Kind 'governance' -Columns $Item.Columns -Rules $Item.Rules -Rows $Rows
         if ($Sheet) { $Sheets.Add($Sheet) }
     }
+    return , $Sheets
+}
+
+function Export-ARIHtmlReport {
+    <#
+    Writes the HTML file from sheets prepared by Get-ARIReportData and, optionally, Invoke-ARIChecks.
+    When -Sheets is not given the cache is read here, which keeps the simple two-argument call working.
+    #>
+    [CmdletBinding()]
+    Param(
+        [Parameter(Mandatory)][string]$File,
+        [string]$ReportCache,
+        [string]$InventoryModulesPath,
+        $Sheets,
+        [string]$Title = 'Azure Resource Inventory',
+        [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
+        [string]$Sensitivity = 'DXC Confidential',
+        [ValidateSet('DXC Luxoft', 'DXC')]
+        [string]$Brand = 'DXC Luxoft',
+        [string]$TenantID,
+        [string]$TenantName,
+        [string]$Scope,
+        [string]$RunBy,
+        [int]$SubscriptionCount,
+        [string]$Duration,
+        [string]$ModuleVersion,
+        $Drift,
+        $Coverage,
+        $Frameworks,
+        [datetime]$Generated = (Get-Date)
+    )
+
+    $Root = Join-Path $PSScriptRoot 'HtmlReport'
+    $Template = [System.IO.File]::ReadAllText((Join-Path $Root 'template.html'))
+
+    if ($null -eq $Sheets) {
+        if (-not $ReportCache) { throw 'Export-ARIHtmlReport needs -Sheets or -ReportCache.' }
+        $Sheets = Get-ARIReportData -ReportCache $ReportCache -InventoryModulesPath $InventoryModulesPath
+    }
+    # The page takes flags computed here. Sheets that never went through Invoke-ARIChecks still get their highlight rules.
+    if (Get-Command Invoke-ARIChecks -ErrorAction SilentlyContinue) {
+        if (@($Sheets | Where-Object { $_.Contains('legacy') }).Count -gt 0) { $null = Invoke-ARIChecks -Sheets $Sheets -LegacyOnly }
+    }
+    $Output = foreach ($Sheet in $Sheets) {
+        $Copy = [ordered]@{}
+        foreach ($Key in $Sheet.Keys) { if ($Key -ne 'legacy') { $Copy[$Key] = $Sheet[$Key] } }
+        $Copy
+    }
 
     # Each fact is label, value, monospace flag
     $Facts = [System.Collections.Generic.List[object]]::new()
@@ -214,7 +252,7 @@ function Export-ARIHtmlReport {
     if ($Duration) { $Facts.Add(@('Run time', $Duration, $false)) }
     if ($ModuleVersion) { $Facts.Add(@('ARI version', $ModuleVersion, $true)) }
 
-    $Advisor = $Sheets | Where-Object { $_.name -eq 'Advisor' } | Select-Object -First 1
+    $Advisor = $Output | Where-Object { $_.name -eq 'Advisor' } | Select-Object -First 1
     $Kpis = @()
     if ($Advisor) {
         $ImpactAt = [array]::IndexOf($Advisor.cols, 'Impact')
@@ -222,21 +260,31 @@ function Export-ARIHtmlReport {
         $Kpis += , @('Advisor', $Advisor.rows.Count.ToString('N0', [cultureinfo]::InvariantCulture), "$High high impact")
     }
 
-    $Payload = [ordered]@{
-        meta = [ordered]@{
-            title         = $Title
-            eyebrow       = 'DXC Luxoft / Cloud inventory'
-            lede          = 'A point-in-time inventory of the Azure estate, read from Azure Resource Graph and the Azure Resource Manager API with read-only access.'
-            sensitivity   = $Sensitivity
-            generated     = $Generated.ToUniversalTime().ToString('yyyy-MM-dd')
-            copyright     = [char]0x00A9 + ' ' + $Generated.Year + ' DXC Technology Company. All rights reserved.'
-            tool          = 'Azure Resource Inventory' + $(if ($ModuleVersion) { ' ' + $ModuleVersion } else { '' }) + ', DXC Luxoft HTML report'
-            subscriptions = $SubscriptionCount
-            facts         = @($Facts)
-            kpis          = @($Kpis)
-        }
-        sheets = @($Sheets)
+    $BrandSet = @{
+        'DXC Luxoft' = @{ Logo = 'dxc-luxoft-color-horizontal.svg'; Alt = 'DXC Luxoft'; Eyebrow = 'DXC Luxoft / Cloud inventory'; Rule = $true }
+        'DXC'        = @{ Logo = 'dxc-full-color.svg';              Alt = 'DXC';        Eyebrow = 'DXC / Cloud inventory';        Rule = $false }
+    }[$Brand]
+
+    $Meta = [ordered]@{
+        title         = $Title
+        brand         = $Brand
+        logoAlt       = $BrandSet.Alt
+        eyebrow       = $BrandSet.Eyebrow
+        eyebrowRule   = $BrandSet.Rule
+        lede          = 'A point-in-time inventory of the Azure estate, read from Azure Resource Graph and the Azure Resource Manager API with read-only access.'
+        sensitivity   = $Sensitivity
+        generated     = $Generated.ToUniversalTime().ToString('yyyy-MM-dd')
+        copyright     = [char]0x00A9 + ' ' + $Generated.Year + ' DXC Technology Company. All rights reserved.'
+        tool          = 'Azure Resource Inventory' + $(if ($ModuleVersion) { ' ' + $ModuleVersion } else { '' }) + ', ' + $Brand + ' HTML report'
+        subscriptions = $SubscriptionCount
+        facts         = @($Facts)
+        kpis          = @($Kpis)
     }
+    if ($null -ne $Drift) { $Meta.drift = $Drift }
+    if ($null -ne $Coverage) { $Meta.coverage = $Coverage }
+    if ($null -ne $Frameworks) { $Meta.frameworks = $Frameworks }
+
+    $Payload = [ordered]@{ meta = $Meta; sheets = @($Output) }
     $Json = $Payload | ConvertTo-Json -Depth 8 -Compress -EscapeHandling EscapeHtml
     if ($Json.Contains('</') -or $Json.Contains('<!--')) { throw 'HTML report: data block failed the escaping check. Report not written.' }
 
@@ -253,9 +301,9 @@ function Export-ARIHtmlReport {
             [void]$FontCss.Append('@font-face{font-family:"GT Standard L Extended";font-style:normal;font-weight:' + $Face.Weight + ';font-display:swap;src:url(data:font/otf;base64,' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($FacePath)) + ') format("opentype");}' + "`n")
         }
     }
-    $Logo = 'data:image/svg+xml;base64,' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $Root 'assets' 'dxc-luxoft-color-horizontal.svg')))
+    $Logo = 'data:image/svg+xml;base64,' + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Join-Path $Root 'assets' $BrandSet.Logo)))
 
-    $Html = $Template.Replace('/*__ARI_FONT_FACES__*/', $FontCss.ToString()).Replace('__ARI_LOGO__', $Logo).Replace('__ARI_TITLE__', [System.Net.WebUtility]::HtmlEncode("$Title - $Sensitivity")).Replace('__ARI_DATA__', $Json)
+    $Html = $Template.Replace('/*__ARI_FONT_FACES__*/', $FontCss.ToString()).Replace('__ARI_LOGO__', $Logo).Replace('__ARI_LOGO_ALT__', [System.Net.WebUtility]::HtmlEncode($BrandSet.Alt)).Replace('__ARI_TITLE__', [System.Net.WebUtility]::HtmlEncode("$Title - $Sensitivity")).Replace('__ARI_DATA__', $Json)
 
     $Sha = [System.Security.Cryptography.SHA256]::Create()
     $Hash = { param($Text) "'sha256-" + [Convert]::ToBase64String($Sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text))) + "'" }
@@ -267,11 +315,13 @@ function Export-ARIHtmlReport {
 
     [System.IO.File]::WriteAllText($File, $Html, [System.Text.UTF8Encoding]::new($false))
 
+    $Inventory = @($Output | Where-Object { $_.kind -eq 'inventory' })
     return [PSCustomObject]@{
-        File   = $File
-        Sheets = $Sheets.Count
-        Rows   = ($Sheets | ForEach-Object { $_.rows.Count } | Measure-Object -Sum).Sum
-        SizeKB = [math]::Round((Get-Item -LiteralPath $File).Length / 1KB)
+        File      = $File
+        Sheets    = @($Output).Count
+        Rows      = ($Output | ForEach-Object { $_.rows.Count } | Measure-Object -Sum).Sum
+        Resources = ($Inventory | ForEach-Object { $_.unique } | Measure-Object -Sum).Sum
+        SizeKB    = [math]::Round((Get-Item -LiteralPath $File).Length / 1KB)
     }
 }
 

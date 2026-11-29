@@ -1,0 +1,112 @@
+{
+  "schema": "ari-checks/1",
+  "about": [
+    "Declarative checks for the DXC Luxoft fork of Azure Resource Inventory.",
+    "A check names a report sheet and a column, a comparison and a value. Rows that match become findings.",
+    "Control identifiers and names under 'controls' are copied from the Microsoft cloud security benchmark v2 (preview) documentation.",
+    "The CIS Controls v8.1 numbers are the ones Microsoft publishes for each benchmark control; they are inherited through the benchmark control and were not assigned per check.",
+    "Which benchmark control and which NIS 2 measure a check belongs to is the fork maintainer's judgement and should be reviewed before the output is used as audit evidence.",
+    "A finding is a prompt to review a configuration value. It is not a compliance verdict."
+  ],
+  "frameworks": {
+    "mcsb": { "name": "Microsoft cloud security benchmark", "version": "v2 (preview)", "source": "https://learn.microsoft.com/security/benchmark/azure/overview" },
+    "cis": { "name": "CIS Controls", "version": "v8.1", "source": "https://learn.microsoft.com/security/benchmark/azure/mcsb-v2-cis-controls-mapping" },
+    "nis2": { "name": "Directive (EU) 2022/2555 (NIS 2), Article 21(2)", "version": "OJ L 333, 27.12.2022", "source": "https://eur-lex.europa.eu/eli/dir/2022/2555" }
+  },
+  "controls": {
+    "NS-1": { "name": "Establish network segmentation boundaries", "cis": ["12.1", "12.2", "12.6"] },
+    "NS-2": { "name": "Secure cloud native services with network controls", "cis": ["12.4", "12.7"] },
+    "NS-5": { "name": "Deploy DDoS protection", "cis": ["13.3"] },
+    "IM-1": { "name": "Centralize identity and authentication while ensuring isolation", "cis": ["6.7", "12.5", "16.1"] },
+    "PA-7": { "name": "Follow just enough administration (least privilege) principle", "cis": ["3.3", "5.4", "6.1", "6.8"] },
+    "DP-3": { "name": "Encrypt sensitive data in transit", "cis": ["3.10"] },
+    "DP-8": { "name": "Ensure security of key and certificate repository", "cis": [] },
+    "LT-4": { "name": "Enable network logging for security investigation", "cis": ["8.2", "8.5", "8.6", "8.11", "13.6"] },
+    "BR-1": { "name": "Ensure regular automated backups", "cis": ["11.1", "11.2", "11.3"] }
+  },
+  "nis2": {
+    "b": "incident handling",
+    "c": "business continuity, such as backup management and disaster recovery, and crisis management",
+    "e": "security in network and information systems acquisition, development and maintenance, including vulnerability handling and disclosure",
+    "h": "policies and procedures regarding the use of cryptography and, where appropriate, encryption",
+    "i": "human resources security, access control policies and asset management"
+  },
+  "checks": [
+    { "id": "ARI-STG-001", "sheet": "Storage Accounts", "column": "Secure Transfer Required", "op": "eq", "value": "false", "severity": "high",
+      "title": "Storage account accepts unencrypted connections", "why": "Requests over HTTP expose data and access keys in transit.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-STG-002", "sheet": "Storage Accounts", "column": "Allow Blob Anonymous Access", "op": "eq", "value": "true", "severity": "high",
+      "title": "Storage account allows anonymous blob access", "why": "Any container can be made publicly readable without authentication.", "mcsb": ["NS-2"], "nis2": ["i"] },
+    { "id": "ARI-STG-003", "sheet": "Storage Accounts", "column": "Minimum TLS Version", "op": "in", "value": ["TLS 1.0", "TLS 1.1"], "severity": "medium",
+      "title": "Storage account accepts TLS below 1.2", "why": "TLS 1.0 and 1.1 are deprecated and open to downgrade attacks.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-STG-004", "sheet": "Storage Accounts", "column": "Allow Storage Account Key Access", "op": "eq", "value": "true", "severity": "medium",
+      "title": "Storage account allows shared key authorization", "why": "Account keys bypass Microsoft Entra identity, conditional access and per-user audit.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-STG-005", "sheet": "Storage Accounts", "column": "Public Network Access", "op": "contains", "value": "all networks", "severity": "medium",
+      "title": "Storage account is reachable from all networks", "why": "No network rule limits who can reach the data endpoints.", "mcsb": ["NS-2"], "nis2": ["e"] },
+
+    { "id": "ARI-KV-001", "sheet": "Key Vaults", "column": "Enable Soft Delete", "op": "eq", "value": "false", "severity": "high",
+      "title": "Key vault has soft delete disabled", "why": "A deleted key, secret or certificate cannot be recovered.", "mcsb": ["DP-8"], "nis2": ["h"] },
+    { "id": "ARI-KV-002", "sheet": "Key Vaults", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "Key vault allows public network access", "why": "The vault data plane is reachable from the internet, subject only to its firewall rules.", "mcsb": ["NS-2", "DP-8"], "nis2": ["e"] },
+    { "id": "ARI-KV-003", "sheet": "Key Vaults", "column": "Enable RBAC", "op": "eq", "value": "false", "severity": "low",
+      "title": "Key vault uses access policies instead of Azure RBAC", "why": "Access policies cannot be scoped to single objects and are not governed by privileged identity management.", "mcsb": ["PA-7"], "nis2": ["i"] },
+
+    { "id": "ARI-SQL-001", "sheet": "SQL Servers", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "SQL server allows public network access", "why": "The server endpoint is reachable from the internet, subject only to its firewall rules.", "mcsb": ["NS-2"], "nis2": ["e"] },
+    { "id": "ARI-SQL-002", "sheet": "SQL Servers", "column": "minimalTlsVersion", "op": "in", "value": ["1.0", "1.1", "None"], "severity": "medium",
+      "title": "SQL server accepts TLS below 1.2", "why": "TLS 1.0 and 1.1 are deprecated and open to downgrade attacks.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-SQL-003", "sheet": "SQL MI", "column": "ActiveDirectoryOnlyAuthentication", "op": "ne", "value": "true", "severity": "medium",
+      "title": "SQL managed instance allows SQL authentication", "why": "Local SQL logins bypass Microsoft Entra identity and conditional access.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-SQL-004", "sheet": "SQL MI", "column": "Public Network Access", "op": "eq", "value": "true", "severity": "medium",
+      "title": "SQL managed instance has its public data endpoint enabled", "why": "The instance is reachable from outside its virtual network.", "mcsb": ["NS-2"], "nis2": ["e"] },
+
+    { "id": "ARI-PG-001", "sheet": "PostgreSQL Flexible", "column": "Password Authentication", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "PostgreSQL flexible server allows password authentication", "why": "Local database passwords bypass Microsoft Entra identity and conditional access.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-PG-002", "sheet": "PostgreSQL Flexible", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "PostgreSQL flexible server allows public network access", "why": "The server endpoint is reachable from the internet, subject only to its firewall rules.", "mcsb": ["NS-2"], "nis2": ["e"] },
+    { "id": "ARI-PG-003", "sheet": "PostgreSQL Flexible", "column": "Geo-Redundant Backup", "op": "eq", "value": "Disabled", "severity": "low",
+      "title": "PostgreSQL flexible server keeps backups in one region", "why": "A regional outage takes the database and its backups with it.", "mcsb": ["BR-1"], "nis2": ["c"] },
+    { "id": "ARI-MYSQL-001", "sheet": "MySQL Flexible", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "MySQL flexible server allows public network access", "why": "The server endpoint is reachable from the internet, subject only to its firewall rules.", "mcsb": ["NS-2"], "nis2": ["e"] },
+
+    { "id": "ARI-REDIS-001", "sheet": "Redis Cache", "column": "Enable Non SSL Port", "op": "eq", "value": "true", "severity": "high",
+      "title": "Redis cache has the non-TLS port enabled", "why": "Clients can connect, authenticate and read data in clear text.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-REDIS-002", "sheet": "Redis Cache", "column": "Minimum TLS Version", "op": "in", "value": ["TLS 1.0", "TLS 1.1"], "severity": "medium",
+      "title": "Redis cache accepts TLS below 1.2", "why": "TLS 1.0 and 1.1 are deprecated and open to downgrade attacks.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-REDIS-003", "sheet": "Redis Cache", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "Redis cache allows public network access", "why": "The cache endpoint is reachable from the internet.", "mcsb": ["NS-2"], "nis2": ["e"] },
+    { "id": "ARI-COSMOS-001", "sheet": "Cosmos DB", "column": "Public Access", "op": "eq", "value": "Enabled", "severity": "medium",
+      "title": "Cosmos DB account allows public network access", "why": "The account endpoint is reachable from the internet, subject only to its firewall rules.", "mcsb": ["NS-2"], "nis2": ["e"] },
+
+    { "id": "ARI-AKS-001", "sheet": "AKS", "column": "Kubernetes Local Accounts", "op": "eq", "value": "true", "severity": "medium",
+      "title": "AKS cluster has local accounts enabled", "why": "The static cluster-admin credential bypasses Microsoft Entra identity and cannot be audited per user.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-AKS-002", "sheet": "AKS", "column": "Role-Based Access Control", "op": "ne", "value": "true", "severity": "high",
+      "title": "AKS cluster has Kubernetes RBAC disabled", "why": "Every authenticated caller has full access to the cluster API.", "mcsb": ["PA-7"], "nis2": ["i"] },
+    { "id": "ARI-AKS-003", "sheet": "AKS", "column": "AAD Enabled", "op": "eq", "value": "false", "severity": "medium",
+      "title": "AKS cluster is not integrated with Microsoft Entra ID", "why": "Cluster access is not tied to corporate identities and conditional access.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-AKS-004", "sheet": "AKS", "column": "Private Cluster", "op": "eq", "value": "false", "severity": "low",
+      "title": "AKS API server has a public endpoint", "why": "The cluster control plane is reachable from the internet unless authorized IP ranges are set.", "mcsb": ["NS-2"], "nis2": ["e"] },
+
+    { "id": "ARI-APP-001", "sheet": "App Services", "column": "HTTPS Only", "op": "eq", "value": "false", "severity": "high",
+      "title": "App Service app accepts HTTP", "why": "Sessions and credentials can travel in clear text.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-APP-002", "sheet": "App Services", "column": "FTPS Only", "op": "in", "value": ["AllAllowed", "false"], "severity": "medium",
+      "title": "App Service app allows plain FTP deployment", "why": "Deployment credentials and content can travel in clear text.", "mcsb": ["DP-3"], "nis2": ["h"] },
+
+    { "id": "ARI-VM-001", "sheet": "Virtual Machines", "column": "NSG", "op": "eq", "value": "None", "severity": "medium",
+      "title": "Virtual machine network interface has no network security group", "why": "Traffic to the machine is filtered only if the subnet carries a network security group.", "mcsb": ["NS-1"], "nis2": ["e"] },
+    { "id": "ARI-VNET-001", "sheet": "Virtual Networks", "column": "Subnet Network Security Group", "op": "eq", "value": "None", "severity": "medium",
+      "title": "Subnet has no network security group", "why": "Nothing filters traffic entering or leaving the subnet. Gateway, firewall and bastion subnets are expected exceptions.", "mcsb": ["NS-1"], "nis2": ["e"] },
+    { "id": "ARI-VNET-002", "sheet": "Virtual Networks", "column": "Enable DDOS Protection", "op": "eq", "value": "false", "severity": "low",
+      "title": "Virtual network has no DDoS protection plan", "why": "Public endpoints in the network rely on platform-level protection only.", "mcsb": ["NS-5"], "nis2": ["e"] },
+    { "id": "ARI-NSG-001", "sheet": "Network Security Groups", "column": "Flow Logs Enabled", "op": "eq", "value": "false", "severity": "low",
+      "title": "Network security group has no flow logs", "why": "Network traffic through the group cannot be reconstructed during an investigation.", "mcsb": ["LT-4"], "nis2": ["b"] },
+
+    { "id": "ARI-EH-001", "sheet": "Event Hubs", "column": "Local Authentication", "op": "eq", "value": "true", "severity": "medium",
+      "title": "Event Hubs namespace allows shared access keys", "why": "Shared access signatures bypass Microsoft Entra identity and per-user audit.", "mcsb": ["IM-1"], "nis2": ["i"] },
+    { "id": "ARI-EH-002", "sheet": "Event Hubs", "column": "Minimum TLS Version", "op": "in", "value": ["1.0", "1.1"], "severity": "medium",
+      "title": "Event Hubs namespace accepts TLS below 1.2", "why": "TLS 1.0 and 1.1 are deprecated and open to downgrade attacks.", "mcsb": ["DP-3"], "nis2": ["h"] },
+    { "id": "ARI-DBX-001", "sheet": "Databricks", "column": "Enable Public IP", "op": "eq", "value": "true", "severity": "low",
+      "title": "Databricks workspace clusters use public IP addresses", "why": "Cluster nodes are addressable from the internet instead of using secure cluster connectivity.", "mcsb": ["NS-2"], "nis2": ["e"] },
+    { "id": "ARI-DISK-001", "sheet": "Disks", "column": "Public Network Access", "op": "eq", "value": "Enabled", "severity": "low",
+      "title": "Managed disk allows export over the public network", "why": "A time-limited export link for the disk can be used from any network.", "mcsb": ["NS-2"], "nis2": ["e"] }
+  ]
+}
