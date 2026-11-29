@@ -53,6 +53,12 @@ This recomputes the hashes of an installed or unpacked copy and reports files th
 
 Building and verifying are covered by the test suite.
 
+## The Mac app and the Homebrew formula
+
+`tools/New-ARIMacApp.ps1` builds the Mac app; on macOS it also writes the disk image. The workflow "Luxoft fork release", started by hand from the Actions page on the main branch, runs the unit suite, builds the app and publishes a GitHub release tagged with the version, with the disk image, the zip and a file of their SHA-256 hashes attached. A version that has been released already is refused, so raise the version first.
+
+The Homebrew formula, `Formula/ari-luxoft.rb`, names a commit. After a change that should reach Homebrew users, set `revision` to the commit on main that contains the change and `version` to the version in the module manifest, in a pull request of its own; the CI job installs the formula from a tap and runs its test before it can be merged. The formula always trails the commit it names by one commit, since it cannot name the commit it is part of.
+
 ## Signing
 
 With a code-signing certificate the same script signs every `.ps1`, `.psm1` and `.psd1` file with Authenticode, with a timestamp, and signs the release manifest with a detached CMS signature.

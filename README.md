@@ -30,6 +30,20 @@ Invoke-ARI -TenantID <tenant-id> -SkipExcel -Snapshot -SecurityCenter -IncludeTa
 Invoke-ARI -TenantID <tenant-id> -SkipExcel -CompareWith ~/AzureResourceInventory/AzureResourceInventory_Snapshot_<stamp>.json
 ```
 
+### On a Mac
+
+There are two ways to put the fork on a Mac, and both start the same guided run: it asks for the tenant and a few options, runs the inventory without the Excel workbook, compares with the last snapshot of that tenant if there is one, and opens the HTML report.
+
+With Homebrew, which also installs PowerShell and involves no approval dialog:
+
+```sh
+brew tap laroy-sh/ari-luxoft https://github.com/laroy-sh/ari-luxoft
+brew install ari-luxoft
+ari-luxoft
+```
+
+Or as an app, ARI Luxoft, from a disk image: drag it to Applications and start it with a double-click. The app needs PowerShell 7 on the Mac, and because it is not signed with an Apple Developer ID, macOS asks for a one-time approval. [docs/luxoft/mac.md](docs/luxoft/mac.md) has the details for both.
+
 To see what the report looks like without any Azure access, generate one from synthetic data. The generator uses the column definitions of the real inventory modules and the real checks file, so the layout is the one a real run produces.
 
 ```powershell
@@ -164,7 +178,9 @@ Fork-owned code is kept apart from upstream code wherever that was possible, to 
 | `Modules/Private/3.ReportingFunctions/HtmlReport/` | The report template, the logos and the Inter typeface. |
 | `dependencies.lock.psd1` | Pinned dependency versions. |
 | `deploy/ari-inventory-reader.role.json` | The generated custom role. |
-| `tools/` | Dependency installer, role generator, sample generator, release build and release check. |
+| `tools/` | Dependency installer, role generator, sample generator, release build and release check, Mac app build. |
+| `app/` | The guided run, and the launcher, property list and icon of the Mac app. |
+| `Formula/` | The Homebrew formula. |
 | `tests/` | The test suite and the lint script. |
 | `docs/luxoft/` | Security review, fixes, features, release procedure, design notes. |
 | `.github/workflows/luxoft-ci.yml` | CI for the fork. |

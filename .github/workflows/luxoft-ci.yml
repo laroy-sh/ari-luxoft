@@ -3,6 +3,7 @@
 # The simulated-run job installs the pinned dependency modules from the PowerShell Gallery and then runs
 # Invoke-ARI end to end against invented data; it has no Azure sign-in and no secrets either.
 # The mac-app job builds the Mac app and its disk image and keeps them as a workflow artifact.
+# The homebrew job installs the formula from a tap, with PowerShell as its dependency, and runs its test.
 # The token is read-only in every job.
 name: Luxoft fork CI
 
@@ -105,6 +106,36 @@ jobs:
             out/*.zip
           if-no-files-found: error
           retention-days: 90
+
+  homebrew:
+    name: Homebrew formula (install and test)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      # The whole history is fetched because Homebrew taps this checkout as a git repository.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # The formula in this checkout is installed the way a user installs it: from a tap, which makes Homebrew
+      # fetch the commit the formula names from GitHub and install PowerShell as a dependency.
+      - name: Tap, install and test
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          git -C "$GITHUB_WORKSPACE" switch -q -c ci-tap
+          brew tap laroy-sh/ari-luxoft "$GITHUB_WORKSPACE"
+          brew install laroy-sh/ari-luxoft/ari-luxoft
+          ari-luxoft --version
+          ari-luxoft -Version
+          brew test laroy-sh/ari-luxoft/ari-luxoft
+          # For the record only: style remarks of Homebrew do not fail the job.
+          brew audit --formula laroy-sh/ari-luxoft/ari-luxoft || true
 
   lint:
     name: PSScriptAnalyzer (fork-owned files)
