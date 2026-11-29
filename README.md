@@ -44,6 +44,10 @@ ari-luxoft
 
 Or as an app, ARI Luxoft, from a disk image: drag it to Applications and start it with a double-click. The app needs PowerShell 7 on the Mac, and because it is not signed with an Apple Developer ID, macOS asks for a one-time approval. [docs/luxoft/mac.md](docs/luxoft/mac.md) has the details for both.
 
+### On Windows
+
+An installer puts the fork under your user profile, without administrator rights, and adds an entry named ARI Luxoft to the Start menu that starts the same guided run; a zip with the same content can be unpacked anywhere instead. Both need PowerShell 7 on the machine. The installer is not signed, so Windows shows its SmartScreen warning for a downloaded copy. [docs/luxoft/windows.md](docs/luxoft/windows.md) has the details.
+
 To see what the report looks like without any Azure access, generate one from synthetic data. The generator uses the column definitions of the real inventory modules and the real checks file, so the layout is the one a real run produces.
 
 ```powershell
@@ -158,6 +162,8 @@ A run against a real tenant. The simulated estate has one resource type and a fe
 
 The Excel workbook as a person sees it. That no formula is written is verified. A neutralised value is stored with a leading apostrophe, which Excel will show in the cell; nobody has opened the workbook in Excel yet. On Linux and macOS, and on Windows without Excel, upstream's formatting step reports errors about pivot tables and the Excel automation object; the unmodified upstream code does the same in the same simulation, and the workbook is still written.
 
+The Windows installer as a person meets it. The CI workflow compiles it, installs it without questions for one user, starts the installed launcher and uninstalls. Nobody has clicked through its pages, seen the SmartScreen warning for it, or installed it for all users.
+
 Windows specifics. The access control list on the default folder is checked by the Windows job of the CI workflow and passes there, on a hosted runner; it has not been read on a real jump host, so check the folder permissions on one of yours. The handling of Excel processes needs Windows with Excel installed and has not been run at all.
 
 Authenticode signing and publishing to an internal repository, which need a certificate and a repository. The Azure Pipelines sample was rewritten and has not been run in Azure Pipelines. `tools/Install-ARIDependencies.ps1` has been run, on all three systems, against the PowerShell Gallery.
@@ -178,11 +184,11 @@ Fork-owned code is kept apart from upstream code wherever that was possible, to 
 | `Modules/Private/3.ReportingFunctions/HtmlReport/` | The report template, the logos and the Inter typeface. |
 | `dependencies.lock.psd1` | Pinned dependency versions. |
 | `deploy/ari-inventory-reader.role.json` | The generated custom role. |
-| `tools/` | Dependency installer, role generator, sample generator, release build and release check, Mac app build. |
-| `app/` | The guided run, and the launcher, property list and icon of the Mac app. |
+| `tools/` | Dependency installer, role generator, sample generator, release build and release check, Mac app build, Windows package build. |
+| `app/` | The guided run; the launcher, property list and icon of the Mac app; the command files, icon and installer script for Windows. |
 | `Formula/` | The Homebrew formula. |
-| `tests/` | The test suite and the lint script. |
-| `docs/luxoft/` | Security review, fixes, features, release procedure, design notes. |
+| `tests/` | The test suite, the simulated run, the test of the Windows installer and the lint script. |
+| `docs/luxoft/` | Security review, fixes, features, release procedure, design notes, and the pages for the Mac and for Windows. |
 | `.github/workflows/luxoft-ci.yml` | CI for the fork. |
 
 Twenty-nine upstream files were changed. In each, the changed lines carry a comment that begins with "Luxoft fork", with the finding number where there is one, so `git grep "Luxoft fork"` lists every place the fork departs from upstream.
