@@ -1,284 +1,187 @@
----
-ArtifactType: Excel spreadsheet with the full Azure environment
-Language: PowerShell
-Platform: Windows / Linux / Mac
-Tags: PowerShell, Azure, Inventory, Excel Report, Customer Engineer
----
+# Azure Resource Inventory - DXC Luxoft fork
 
-<div align="center">
+This repository is a fork of [microsoft/ARI](https://github.com/microsoft/ARI), the PowerShell module that reads an Azure estate through Azure Resource Graph and the Azure Resource Manager API and writes it out as an Excel workbook and a draw.io diagram. The fork was taken from upstream commit 9378d2c of 18 November 2026, module version 3.6.16, and identifies itself as 3.6.16-dxc1. The upstream README is kept unchanged as [README.upstream.md](README.upstream.md); everything it says about scopes, parameters and the Excel report still applies unless this page says otherwise.
 
-# Azure Resource Inventory (ARI)
+The fork exists for three reasons. The Excel report is hard to read and hard to hand to a client, so the fork adds a self-contained HTML report in the DXC Luxoft design. A security review done before forking found ten issues in the upstream code, and the fork fixes them. And an inventory that is going to be used as audit evidence needs a few things upstream does not have: a way to see what changed since the last run, findings tied to control frameworks, an honest account of what the run could not read, and a way to show later that a report is the one the run produced.
 
-<img src="images/ARI_Logo.png" width="300">
+## Read this before you rely on it
 
-### A powerful PowerShell module for generating comprehensive Azure environment reports
+The fork has not yet been run against a live Azure tenant. It was built and tested in an environment with PowerShell 7.4 on Linux and no Azure sign-in, no Az modules and no ImportExcel. What that means in practice is set out under [What is tested and what is not](#what-is-tested-and-what-is-not). The short version: the HTML report, the checks, the snapshot and drift comparison, the manifest and the security fixes are covered by a test suite that runs the real code, including one real upstream inventory module; a full `Invoke-ARI` run, the Excel workbook and everything that is specific to Windows are not. Do one supervised run against a test subscription, with the Excel report and without it, before the first client engagement.
 
-[![GitHub](https://img.shields.io/github/license/microsoft/ARI)](https://github.com/microsoft/ARI/blob/main/LICENSE)
-[![GitHub repo size](https://img.shields.io/github/repo-size/microsoft/ARI)](https://github.com/microsoft/ARI)
-[![GitHub last commit](https://img.shields.io/github/last-commit/microsoft/ARI)](https://github.com/microsoft/ARI/commits/main)
-[![GitHub top language](https://img.shields.io/github/languages/top/microsoft/ARI)](https://github.com/microsoft/ARI)
-[![Azure](https://badgen.net/badge/icon/azure?icon=azure&label)](https://azure.microsoft.com)
+Every report this tool writes is a map of an estate: names, addresses, firewall settings, public endpoints. Treat the output as DXC Confidential unless the client has agreed otherwise, which is also the label the HTML report prints by default.
 
-</div>
+## Quick start
 
-## 📋 Table of Contents
-
-- [Overview](#-overview)
-- [Key Features](#-key-features)
-- [Getting Started](#-getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Quick Start](#quick-start)
-- [Usage Guide](#-usage-guide)
-  - [Basic Commands](#basic-commands)
-  - [Common Scenarios](#common-scenarios)
-- [Parameters Reference](#-parameters-reference)
-- [Output Examples](#-output-examples)
-  - [Excel Report](#excel-report)
-  - [Network Topology View](#network-topology-view)
-  - [Organization View](#organization-view)
-  - [Resources View](#resources-view)
-- [Important Notes](#-important-notes)
-- [Authors & Acknowledgments](#-authors--acknowledgments)
-- [Contributing](#-contributing)
-- [License](#-license)
-
-## 🔍 Overview
-
-Azure Resource Inventory (ARI) is a comprehensive PowerShell module that generates detailed Excel reports of any Azure environment you have read access to. It is designed for Cloud Administrators and technical professionals who need an easy and fast way to document their Azure environments.
-
-<p align="center">
-  <img src="images/ARIv35-Overview.png" width="700">
-</p>
-
-## ✨ Key Features
-
-- **Complete Resource Documentation**: Detailed inventory of all Azure resources
-- **Interactive Excel Reports**: Well-formatted spreadsheets with resources organized by type
-- **Visual Network Diagrams**: Generate interactive topology maps of your Azure environment
-- **Security Analysis**: Integration with Azure Security Center (optional)
-- **Cross-Platform Support**: Works on Windows, Linux, Mac, and Azure Cloud Shell
-- **Automation-Ready**: Can be deployed via Azure Automation Accounts
-- **Low-Impact**: Read-only operations with no changes to your environment
-
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- PowerShell 7.0+ (required)
-- Azure Account with read access to resources you want to inventory
-- Administrator privileges during script execution (for module installation)
-
-### Installation
-
-Install the module directly from PowerShell Gallery:
+The fork is used from a checkout or from an internal release, never from the PowerShell Gallery. The gallery package with the same name is the upstream module and does not contain any of this.
 
 ```powershell
-Install-Module -Name AzureResourceInventory
+git clone https://github.com/laroy-sh/ari-dxc-luxoft.git
+cd ari-dxc-luxoft
+
+# Installs exactly the versions in dependencies.lock.psd1. Leave ImportExcel out if you only want the HTML report.
+./tools/Install-ARIDependencies.ps1 -SkipOptional
+
+Import-Module ./AzureResourceInventory.psd1
+
+# HTML report, snapshot and manifest, no Excel workbook
+Invoke-ARI -TenantID <tenant-id> -SkipExcel -Snapshot -SecurityCenter -IncludeTags
+
+# The next run, compared with the first
+Invoke-ARI -TenantID <tenant-id> -SkipExcel -CompareWith ~/AzureResourceInventory/AzureResourceInventory_Snapshot_<stamp>.json
 ```
 
-<p align="center">
-  <img src="images/InstallARI.gif" width="700">
-</p>
-
-
-### Quick Start
-
-To generate a basic inventory report:
+To see what the report looks like without any Azure access, generate one from synthetic data. The generator uses the column definitions of the real inventory modules and the real checks file, so the layout is the one a real run produces.
 
 ```powershell
-Import-Module AzureResourceInventory
+./tools/New-ARISampleReport.ps1 -OutDir ./sample
 ```
 
-<p align="center">
-  <img src="images/ImportingARI.gif" width="700">
-</p>
+## What the fork changes
 
+### A self-contained HTML report
+
+`-HtmlReport` writes one HTML file next to the Excel workbook, and `-SkipExcel` writes it in place of the workbook. The file carries its data, style sheet, script, typeface and logo inside itself. It makes no network request when it is opened, so it can be mailed, archived or opened on an isolated machine and will look the same in five years.
+
+The report opens on an overview: resources, subscriptions, regions, findings, collection gaps and Advisor recommendations as headline figures, then the drift since the last snapshot, the coverage of this run, the composition of the estate by category, type, region and subscription, and the findings grouped by check. From there every sheet of the Excel report is available as a table that can be filtered, sorted, restricted to flagged rows, and copied or downloaded as CSV. Selecting a row opens a panel with every field of that resource and, for a flagged value, the check that flagged it, its severity, the reason and the controls it relates to.
+
+The report is built so that hostile content in the tenant stays content. Resource names, tags and descriptions are written into an inert data block with HTML-significant characters escaped, and the page puts them on screen as text only. A Content Security Policy in the file allows exactly one style sheet and one script, identified by their SHA-256 hashes, and nothing else: no remote origin, no inline handler, no evaluated string. An added or altered script in a copy of the file is refused by the browser. CSV export prefixes an apostrophe to any cell that a spreadsheet would read as a formula. The test suite feeds markup, script and formula payloads through a real inventory module and fails if any of them reaches the file unescaped.
+
+The inventory modules are never executed a second time to build the report. The fork reads the cache files the processing stage already wrote and takes sheet names, column order and highlight rules from the module source as text.
+
+### The design
+
+The report follows the DXC Luxoft design system: the Canvas background, Midnight Blue for text and the header band, Melon and Royal as accents, GT Standard L Extended for display type and Inter for body text, the eyebrow with the melon rule, pill badges and buttons, and no icons. `-HtmlBrand 'DXC'` switches to the parent mark and drops the co-brand wording; `-HtmlSensitivity` sets the label printed top right and in the footer.
+
+GT Standard L Extended is a licensed typeface and is not in this repository. If the OTF files are placed in `Modules/Private/3.ReportingFunctions/HtmlReport/fonts/` they are embedded in the report; without them the display type falls back to Inter, which is included under the SIL Open Font License. The file pattern is listed in `.gitignore` so the licensed files cannot be committed by accident, and the release script leaves them out unless told otherwise. More on the three design-system versions that were reviewed, and on a defect found in the supplied logo file, is in [docs/dxc/design.md](docs/dxc/design.md).
+
+### Security fixes
+
+All ten findings of the review are addressed. The review itself, with the status of each finding, is in [docs/dxc/security-review.md](docs/dxc/security-review.md), and [docs/dxc/fixes.md](docs/dxc/fixes.md) describes each change, why it was made that way and how it is tested.
+
+| Finding | Severity | What the fork does |
+| --- | --- | --- |
+| F-01 Self-update from the PowerShell Gallery | High | Removed. The module never updates or installs anything. `-NoAutoUpdate` is still accepted and does nothing. |
+| F-02 Formula injection into the Excel report | Medium | Every string cell is neutralised before a module writes it to the workbook. The one column ARI itself writes as a formula is exempt. |
+| F-03 Secret as a plain string | Medium | `-Secret` takes a SecureString. A plain string still works and raises a warning. |
+| F-04 Output folder readable by other users | Medium | The default folder is in the user profile on every platform and is closed to other users when the run creates it. |
+| F-05 Sign-in settings left changed | Medium | The settings are changed for the process only and restored in a finally block. |
+| F-06 Token sent to a fixed or unchecked host | Low | The endpoint comes from the Az context, and a pagination link is followed only to the expected host over HTTPS. |
+| F-07 Resource Graph query built from raw input | Low | The four values placed into query text are escaped; control characters are refused. |
+| F-08 Sample pipelines | Low | Inputs go through environment variables, tokens are read-only, the pipeline runs this checkout with pinned dependencies. |
+| F-09 No tests, analysis, signing or pinning | Low | Test suite, CI on Linux and Windows, lock file, release build with hashes and optional signing, loader fixed for Linux and macOS. |
+| F-10 Deletes and stops things it does not own | Low | Only the tool's own cache files are removed, and only Excel processes that started during the run are stopped. |
+
+Three of these change behaviour an existing user will notice. Reports no longer land in `C:\AzureResourceInventory` but in `AzureResourceInventory` under the user profile, unless `-ReportDir` says otherwise. A new upstream version no longer arrives by itself; it arrives when someone merges it here and builds a release. And ImportExcel is no longer a required module: a run that builds the workbook checks for it at the start and stops with a clear message if it is missing, and a run with `-SkipExcel` does not need it at all.
+
+### Five additions
+
+Each of these is described with examples in [docs/dxc/features.md](docs/dxc/features.md).
+
+Drift between runs. `-Snapshot` writes the inventory, the findings and the collection gaps of a run as one JSON file. `-CompareWith <snapshot>` compares the current run with an earlier snapshot of the same tenant and reports resources added, removed and changed, with the field and the value before and after, and findings that are new or gone. The comparison appears as a panel on the overview and as a Changes sheet, and is also written as a JSON file. Counters and power states that move without anyone touching the configuration are ignored by default.
+
+Checks mapped to controls. The highlight rules of the Excel report lived in 86 separate module files as cell-colouring instructions. The fork adds one declarative file, [checks.json](Modules/Private/5.DxcFunctions/Data/checks.json), with 34 checks. Each has an identifier, a severity, a one-line reason, and references to the Microsoft cloud security benchmark v2, to CIS Controls v8.1 through Microsoft's own mapping, and to the measures of NIS 2 Article 21(2). A different file can be supplied with `-ChecksFile`. The old highlight rules are still shown, as informational badges, wherever no check covers the same column.
+
+A run without Excel. `-SkipExcel` leaves out the workbook and with it ImportExcel, its bundled EPPlus library, and the Excel automation the upstream tool uses for formatting. This is the recommended way to run the fork on a server or in a pipeline. It also takes the formula-injection finding off the table entirely, since no workbook is written.
+
+Coverage. Upstream wrote a failed REST call or a failed query to the debug stream and carried on, so a report could be missing a subscription's worth of detail without saying so. The fork records every failed or partial read, every category whose processing raised errors, and everything left out by an option, and shows them on the overview and in a Collection gaps sheet. Resource Graph returns only what the identity can read and is silent about the rest, so the report says that too.
+
+Evidence integrity. Every run writes a manifest listing each output file with its size and SHA-256 hash, together with the tenant, the scope, the account, the start and end time, the options used, the counts of resources, findings and gaps, and the versions of the modules that were loaded. `-ManifestCertificate` adds a detached signature. The fork also pins its dependencies in [dependencies.lock.psd1](dependencies.lock.psd1), builds releases with a hash for every file, and comes with a generator for a custom role that grants read on the providers the inventory uses and nothing else.
+
+### New parameters of Invoke-ARI
+
+| Parameter | Effect |
+| --- | --- |
+| `-HtmlReport` (alias `-Html`) | Also writes the HTML report. |
+| `-HtmlSensitivity` | Label on the report: DXC Public, DXC Internal, DXC Confidential (default) or DXC Restricted. |
+| `-HtmlBrand` | DXC Luxoft (default) or DXC. |
+| `-SkipExcel` (alias `-NoExcel`) | Does not build the workbook. Implies `-HtmlReport`. |
+| `-Snapshot` | Writes the snapshot file. |
+| `-CompareWith` (alias `-Baseline`) | Path of an earlier snapshot to compare with. Implies `-Snapshot`. |
+| `-DriftIgnoreColumns` | Columns left out of the comparison, in place of the default list. |
+| `-ChecksFile` | A checks file to use in place of the shipped one. |
+| `-SkipManifest` | Does not write the manifest. |
+| `-ManifestCertificate` | Certificate with a private key, used to sign the manifest. |
+
+`-Secret` changed type, as described above. No upstream parameter was removed.
+
+### Output files
+
+A run with the report name `Inventory` writes these files into the report folder. The time stamp is the same on all files of one run.
+
+| File | Written when |
+| --- | --- |
+| `Inventory_Report_<stamp>.xlsx` | Unless `-SkipExcel`. Unchanged from upstream apart from the neutralised cells. |
+| `Inventory_Diagram_<stamp>.xml` | Unless `-SkipDiagram`. The draw.io diagram, unchanged from upstream. |
+| `Inventory_Report_<stamp>.html` | With `-HtmlReport` or `-SkipExcel`. |
+| `Inventory_Snapshot_<stamp>.json` | With `-Snapshot` or `-CompareWith`. |
+| `Inventory_Drift_<stamp>.json` | With `-CompareWith`. |
+| `Inventory_Manifest_<stamp>.json` | Unless `-SkipManifest`. |
+| `Inventory_Manifest_<stamp>.json.p7s` | With `-ManifestCertificate`. |
+
+When `-StorageAccount` and `-StorageContainer` are given, the HTML report, the snapshot, the drift file, the manifest and its signature are uploaded together with the upstream files.
+
+## What is tested and what is not
+
+The test suite is [tests/Invoke-ARITests.ps1](tests/Invoke-ARITests.ps1). It needs PowerShell 7.4 and nothing else, runs in about twenty seconds, and is run by the CI workflow on Linux and on Windows.
 
 ```powershell
-Invoke-ARI
+./tests/Invoke-ARITests.ps1
 ```
 
-<p align="center">
-  <img src="images/RunningARI.gif" width="700">
-</p>
+It has 40 tests. They import the module through its own loader and call the real functions; where a code path calls an Azure cmdlet, the cmdlet is replaced by a stub that records what it was asked. The suite checks that no code path updates, installs or downloads and runs code; that formula text is neutralised and numbers are not; that injection attempts in a resource group name, a tag key and a tag value arrive in the Resource Graph query as escaped literals; that look-alike hosts and plain HTTP are refused for pagination links; that sign-in settings are scoped to the process and restored when sign-in fails; that a failed REST call, a failed query and a failed processing job each become a collection gap; that all 86 inventory modules yield a sheet name and columns; that every check points at a sheet and a column that exist; that the real Storage Accounts module, fed five accounts with hostile tag values, produces the expected findings per resource and an HTML file in which the Content Security Policy hashes match the script and style sheet actually present; that drift reports the right additions, removals, changes and findings, refuses a baseline from another tenant and honours ignored columns; that the manifest detects a changed file, a missing file and a path that tries to leave its folder, and that its signature fails when someone rewrites both a report and the manifest; that the default folder is in the profile and has mode 700 on Linux; that cache cleanup leaves foreign files alone; that the role definition contains read actions only; that workflows pin their actions and take inputs through the environment; and that the sample generator and the release build produce output that verifies.
 
-## 📖 Usage Guide
+Four deliberate regressions were introduced one at a time to confirm the suite notices them: removing the Kusto escaping, removing the process scope from one sign-in setting, removing the HTML escaping of the data block, and making the cache cleanup recursive. Each made the relevant tests fail. The HTML report was also opened in headless Chrome: no console errors, no network requests, hostile values shown as text, and an inline script added to a copy of the file blocked by the file's own policy.
 
-### Basic Commands
+The following has not been exercised and should be treated as unverified until someone does.
 
-Run ARI with specific tenant:
+A complete `Invoke-ARI` run against a tenant. The pieces are tested; their assembly inside `Invoke-ARI`, with real Az modules and real data volumes, is not. The largest report rendered so far is synthetic: 24,358 rows across 61 sheets in a 10.5 MB file, which opens in about half a second in headless Chrome.
+
+The Excel workbook. The neutralising function is tested; that ImportExcel then writes those cells as text, and that the workbook otherwise looks as it did, needs a run with ImportExcel installed.
+
+Windows specifics. The access control list on the default folder and the handling of Excel processes are written for Windows and are executed for the first time by the CI workflow's Windows job, and in the case of Excel not even there. Check the folder permissions on a real jump host.
+
+Authenticode signing, publishing to an internal repository, and `tools/Install-ARIDependencies.ps1`, none of which could be run where the fork was built. The Azure Pipelines sample was rewritten and has not been run in Azure Pipelines.
+
+The custom role. It is derived from the source code by listing the resource providers the modules refer to. A missing permission does not raise an error in Resource Graph; it shows up as missing rows. Compare one run under the custom role with one under Reader before using it.
+
+The mapping of checks to controls. The control identifiers, their names and the CIS numbers are taken from Microsoft's published tables. Which check belongs under which control is the maintainer's judgement, and the file says so. A finding is a prompt to look at a configuration value, not a compliance verdict.
+
+## Repository layout
+
+Fork-owned code is kept apart from upstream code wherever that was possible, to keep merges from upstream small.
+
+| Path | Content |
+| --- | --- |
+| `Modules/Private/5.DxcFunctions/` | Checks, snapshot and drift, coverage, manifest, dependency state, input protection, and the function that produces the fork's outputs. |
+| `Modules/Private/5.DxcFunctions/Data/checks.json` | The checks and the control catalogue. |
+| `Modules/Private/3.ReportingFunctions/Export-ARIHtmlReport.ps1` | Reads the cache and writes the HTML file. |
+| `Modules/Private/3.ReportingFunctions/HtmlReport/` | The report template, the logos and the Inter typeface. |
+| `dependencies.lock.psd1` | Pinned dependency versions. |
+| `deploy/ari-inventory-reader.role.json` | The generated custom role. |
+| `tools/` | Dependency installer, role generator, sample generator, release build and release check. |
+| `tests/` | The test suite and the lint script. |
+| `docs/dxc/` | Security review, fixes, features, release procedure, design notes. |
+| `.github/workflows/dxc-ci.yml` | CI for the fork. |
+
+Twenty-nine upstream files were changed. In each, the changed lines carry a comment that begins with "DXC fork", with the finding number where there is one, so `git grep "DXC fork"` lists every place the fork departs from upstream.
+
+## Keeping up with upstream
 
 ```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID>
+git remote add upstream https://github.com/microsoft/ARI.git
+git fetch upstream
+git merge upstream/main
+./tests/Invoke-ARITests.ps1
 ```
 
-Scope to specific subscription:
+A merge is the moment to re-read what upstream changed, because upstream changes are no longer pulled in at run time. The tests will catch a module that no longer yields columns, a check that points at a renamed column, a reappearing update call and a new unscoped sign-in setting. The release procedure, including signing and an internal repository, is in [docs/dxc/release.md](docs/dxc/release.md).
 
-```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID> -SubscriptionID <Subscription-ID>
-```
+## Reporting the findings upstream
 
-Include resource tags in the report:
+The findings in the review apply to the upstream project as well, and at the time of writing none has been reported there. Upstream's [security policy](SECURITY.md) asks for vulnerabilities to be reported privately to the Microsoft Security Response Center and not through public issues. F-01 and F-02 are the two that warrant a report. Until that has happened, think before making this repository public: the review document describes both in detail.
 
-```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID> -IncludeTags
-```
+## Licence and attribution
 
-### Common Scenarios
+The upstream project is published under the MIT licence, copyright of its authors, and the fork keeps that licence and notice ([LICENSE](LICENSE)). The Inter typeface is included under the SIL Open Font License; the licence text is next to the font file. The DXC and DXC Luxoft marks are trademarks of DXC Technology Company and are included for use on DXC Luxoft deliverables only.
 
-**Run in Azure Cloud Shell:**
-
-```powershell
-Invoke-ARI -Debug
-```
-
-**Include Security Center Data:**
-
-```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID> -SubscriptionID <Subscription-ID> -SecurityCenter
-```
-
-**Skip Azure Advisor Data Collection:**
-
-```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID> -SubscriptionID <Subscription-ID> -SkipAdvisory
-```
-
-**Skip Network Diagram Generation:**
-
-```powershell
-Invoke-ARI -TenantID <Azure-Tenant-ID> -SkipDiagram
-```
-
-### Automation Account Integration
-
-If you want to automatically run ARI, there is a way to do it using Automation Accounts:
-
-<p align="center">
-  <img src="images/Automation.png" width="600">
-</p>
-
-See the [Automation Guide](https://github.com/microsoft/ARI/blob/main/docs/advanced/automation.md) for implementation details.
-
-## 📝 Parameters Reference
-
-| Parameter | Description | Usage |
-|-----------|-------------|-------|
-| **Core Parameters** | | |
-| TenantID | Specify the tenant ID for inventory | `-TenantID <ID>` |
-| SubscriptionID | Specify subscription(s) to inventory | `-SubscriptionID <ID>` |
-| ResourceGroup | Limit inventory to specific resource group(s) | `-ResourceGroup <NAME>` |
-| **Authentication** | | |
-| AppId | Application ID for service principal auth | `-AppId <ID>` |
-| Secret | Secret for service principal authentication | `-Secret <VALUE>` |
-| CertificatePath | Certificate path for service principal | `-CertificatePath <PATH>` |
-| DeviceLogin | Use device login authentication | `-DeviceLogin` |
-| **Scope Control** | | |
-| ManagementGroup | Inventory all subscriptions in management group | `-ManagementGroup <ID>` |
-| TagKey | Filter resources by tag key | `-TagKey <NAME>` |
-| TagValue | Filter resources by tag value | `-TagValue <NAME>` |
-| **Content Options** | | |
-| SecurityCenter | Include Security Center data | `-SecurityCenter` |
-| IncludeTags | Include resource tags | `-IncludeTags` |
-| SkipPolicy | Skip Azure Policy collection | `-SkipPolicy` |
-| SkipVMDetails | Skip Azure VM Extra Details collection | `-SkipVMDetails` |
-| SkipAdvisory | Skip Azure Advisory collection | `-SkipAdvisory` |
-| IncludeCosts | Includes Azure Cost details for the Subscriptions (Requires the module Az.CostManagement) | `-IncludeCosts` |
-| SkipVMDetails | Skip extra details for the VM Families (Quota, vCPUs and memory) | `-SkipVMDetails` |
-| **Output Options** | | |
-| ReportName | Custom report filename | `-ReportName <NAME>` |
-| ReportDir | Custom directory for report | `-ReportDir "<Path>"` |
-| Lite | Use lightweight Excel generation (no charts) | `-Lite` |
-| **Diagram Options** | | |
-| SkipDiagram | Skip diagram creation | `-SkipDiagram` |
-| DiagramFullEnvironment | Include all network components in diagram | `-DiagramFullEnvironment` |
-| **Other Options** | | |
-| Debug | Run in debug mode | `-Debug` |
-| NoAutoUpdate | Skip the auto update of the ARI Module | `-NoAutoUpdate` |
-| AzureEnvironment | Specify Azure cloud environment | `-AzureEnvironment <NAME>` |
-| Automation | Run using Automation Account | `-Automation` |
-| StorageAccount | Storage account for automation output | `-StorageAccount <NAME>` |
-| StorageContainer | Storage container for automation output | `-StorageContainer <NAME>` |
-
-## 📊 Output Examples
-
-### Excel Report
-
-<p align="center">
-  <img src="images/ARIv3ExcelExample.png" width="800">
-</p>
-
-### Network Topology View
-
-#### To view the XML files in draw.io format, open them at [https://draw.io](https://draw.io).
-
-<p align="center">
-  <img src="images/DrawioImage.png" width="700">
-</p>
-
-Interactive features show resource details on hover:
-
-<p align="center">
-  <img src="images/ARIv3DrawioHover.png" width="400">
-  <img src="images/ARIv3DrawioPeer.png" width="400">
-</p>
-
-### Organization View
-
-<p align="center">
-  <img src="images/DrawioOrganization.png" width="700">
-</p>
-
-### Resources View
-
-<p align="center">
-  <img src="images/drawiosubs.png" width="700">
-</p>
-
-## ⚠️ Important Notes
-
-> **Very Important:** ARI will not upgrade existing PowerShell modules. Ensure you have the required modules installed.
-
-> **CloudShell Limitation:** When running in Azure CloudShell, the Excel output will not have auto-fit columns and you may see warnings during execution. The inventory results will still be correct.
-
-<p align="center">
-  <img src="images/cloudshell-warning-lib.png" width="600">
-</p>
-
-### Our Test Environment
-
-| Tool | Version |
-|------|---------|
-| Windows | 11 22H2 |
-| PowerShell | 7.4.4 |
-
-### Output Details
-
-- Default output location:
-  - Windows: `C:\AzureResourceInventory\`
-  - Linux/CloudShell: `$HOME/AzureResourceInventory/`
-- Output filename format: `AzureResourceInventory_Report_yyyy-MM-dd_HH_mm.xlsx`
-- Diagram filename format: `AzureResourceInventory_Diagram_yyyy-MM-dd_HH_mm.xml` (Draw.io format)
-
-## 👥 Authors & Acknowledgments
-
-- **Claudio Merola** (<claudio.merola@microsoft.com>)
-- **Renato Gregio**
-
-Special thanks to **Doug Finke**, the author of PowerShell [ImportExcel](https://github.com/dfinke/ImportExcel) module.
-
-## 🤝 Contributing
-
-Please read our [CONTRIBUTING.md](CONTRIBUTING.md) which outlines all policies, procedures, and requirements for contributing to this project.
-
-## 📜 License
-
-Copyright (c) 2025 Microsoft Corporation. All rights reserved.
-
-Licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-This project may contain trademarks or logos for projects, products, or services. Authorized use of Microsoft trademarks or logos is subject to and must follow [Microsoft's Trademark & Brand Guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks). Use of Microsoft trademarks or logos in modified versions of this project must not cause confusion or imply Microsoft sponsorship. Any use of third-party trademarks or logos are subject to those third-party's policies.
+This fork is not a Microsoft product and is not endorsed by Microsoft. It is also not an official DXC Technology product; it is an internal engineering tool.
