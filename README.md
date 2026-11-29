@@ -46,7 +46,17 @@ Or as an app, ARI Luxoft, from a disk image: drag it to Applications and start i
 
 ### On Windows
 
-An installer puts the fork under your user profile, without administrator rights, and adds an entry named ARI Luxoft to the Start menu that starts the same guided run; a zip with the same content can be unpacked anywhere instead. Both need PowerShell 7 on the machine. The installer is not signed, so Windows shows its SmartScreen warning for a downloaded copy. [docs/luxoft/windows.md](docs/luxoft/windows.md) has the details.
+There are three ways to put the fork on a Windows machine, and all start the same guided run.
+
+With Scoop, which also installs PowerShell and involves no warning from Windows:
+
+```powershell
+scoop bucket add ari-luxoft https://github.com/laroy-sh/ari-luxoft
+scoop install ari-luxoft
+ari-luxoft
+```
+
+Or with an installer, which puts the fork under your user profile, without administrator rights, and adds an entry named ARI Luxoft to the Start menu; a zip with the same content can be unpacked anywhere instead. Both need PowerShell 7 on the machine. The installer is not signed, so Windows shows its SmartScreen warning for a downloaded copy. [docs/luxoft/windows.md](docs/luxoft/windows.md) has the details for all three.
 
 To see what the report looks like without any Azure access, generate one from synthetic data. The generator uses the column definitions of the real inventory modules and the real checks file, so the layout is the one a real run produces.
 
@@ -187,7 +197,8 @@ Fork-owned code is kept apart from upstream code wherever that was possible, to 
 | `tools/` | Dependency installer, role generator, sample generator, release build and release check, Mac app build, Windows package build. |
 | `app/` | The guided run; the launcher, property list and icon of the Mac app; the command files, icon and installer script for Windows. |
 | `Formula/` | The Homebrew formula. |
-| `tests/` | The test suite, the simulated run, the test of the Windows installer and the lint script. |
+| `bucket/` | The Scoop manifest. |
+| `tests/` | The test suite, the simulated run, the tests of the Windows installer and of the Scoop manifest, and the lint script. |
 | `docs/luxoft/` | Security review, fixes, features, release procedure, design notes, and the pages for the Mac and for Windows. |
 | `.github/workflows/luxoft-ci.yml` | CI for the fork. |
 

@@ -67,6 +67,16 @@ The installer identifies the program to Windows by the `AppId` in the installer 
 
 The installer is not signed. With a code-signing certificate, sign `ARI-Luxoft-<version>-setup.exe` after the build with `signtool sign /fd SHA256 /tr <timestamp server> /td SHA256`, and build the folder from a signed release so that the scripts inside carry Authenticode signatures too; the build script does neither on its own.
 
+## The Scoop manifest
+
+The Scoop manifest, `bucket/ari-luxoft.json`, names the source archive of a commit and the hash of that archive. After a change that should reach Scoop users, set the commit in `url` and in `extract_dir`, set `hash`, and set `version` to the version in the module manifest, in a pull request of its own; the CI job installs the manifest from a bucket, which downloads the archive and compares the hash, before it can be merged. Like the Homebrew formula, the manifest always trails the commit it names. The hash is the SHA-256 of the file GitHub serves:
+
+```powershell
+$Commit = '<full commit hash on main>'
+Invoke-WebRequest "https://github.com/laroy-sh/ari-luxoft/archive/$Commit.zip" -OutFile archive.zip
+(Get-FileHash archive.zip -Algorithm SHA256).Hash.ToLower()
+```
+
 ## Signing
 
 With a code-signing certificate the same script signs every `.ps1`, `.psm1` and `.psd1` file with Authenticode, with a timestamp, and signs the release manifest with a detached CMS signature.

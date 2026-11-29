@@ -6,6 +6,8 @@
 # The homebrew job installs the formula from a tap, with PowerShell as its dependency, and runs its test.
 # The windows-app job compiles the Windows installer, installs it without questions, starts the installed
 # launcher, uninstalls, and keeps the installer and the zip as a workflow artifact.
+# The scoop job installs Scoop, adds this checkout as a bucket, installs the manifest with PowerShell as its
+# dependency, runs the command and uninstalls.
 # The token is read-only in every job.
 name: Luxoft fork CI
 
@@ -119,8 +121,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The Inno Setup compiler is not part of the hosted runner image. Chocolatey is, and its package names
-      # one version and checks the download against the hash recorded in the package.
+      # This step makes sure the Inno Setup compiler is there in one named version. Chocolatey is part of the
+      # hosted runner image, and its package checks the download against the hash recorded in the package. On
+      # the image this was first run on, windows-2025-vs2026 of 2026-11-23, that version was installed already.
       - name: Install the Inno Setup compiler
         shell: pwsh
         run: |
@@ -179,6 +182,39 @@ jobs:
           brew test laroy-sh/ari-luxoft/ari-luxoft
           # For the record only: style remarks of Homebrew do not fail the job.
           brew audit --formula laroy-sh/ari-luxoft/ari-luxoft || true
+
+  scoop:
+    name: Scoop manifest (install and test)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # The whole history is fetched because Scoop clones this checkout as a bucket.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Scoop's installer script is taken at one commit of its repository. What it then installs is the current
+      # Scoop and its main bucket, which is what a user gets. The runner is an administrator, which the
+      # installer refuses unless told otherwise.
+      - name: Install Scoop
+        shell: pwsh
+        run: |
+          $Installer = Join-Path $env:RUNNER_TEMP 'install-scoop.ps1'
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/ScoopInstaller/Install/1e2f334083d609986d8c8bc9e31ae8e87c39fab4/install.ps1' -OutFile $Installer
+          & $Installer -RunAsAdmin
+          Join-Path $HOME 'scoop' 'shims' | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      # The manifest in this checkout is installed the way a user installs it: from a bucket, which makes Scoop
+      # fetch the archive of the commit the manifest names from GitHub, compare its hash, and install
+      # PowerShell as a dependency.
+      - name: Add the bucket, install, run the command, uninstall
+        shell: pwsh
+        run: |
+          git -C $env:GITHUB_WORKSPACE switch -q -c ci-bucket
+          ./tests/Invoke-ARIScoopTest.ps1
+          if ($LASTEXITCODE -ne 0) { throw "The Scoop test ended with exit code $LASTEXITCODE." }
 
   lint:
     name: PSScriptAnalyzer (fork-owned files)
