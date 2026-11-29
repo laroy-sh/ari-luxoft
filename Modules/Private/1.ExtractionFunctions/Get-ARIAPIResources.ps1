@@ -35,6 +35,7 @@ function Get-ARIAPIResources {
     catch
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Error: ' + $_.Exception.Message)
+            Add-ARICoverageEntry -Status 'Failed' -Area 'API inventory' -Target 'all subscriptions' -Detail ('No access token, so resource health, managed identities, Advisor score, reservations and policy were not read: ' + $_.Exception.Message)
             return
         }
     
@@ -98,6 +99,10 @@ function Get-ARIAPIResources {
                             $PolicySetDef = $Responses["$Sub|PolicySetDef"].value
                             $PolicyDef = $Responses["$Sub|PolicyDef"].value
                         }
+                    else
+                        {
+                            Add-ARICoverageEntry -Status 'Partial' -Area 'Policy' -Target $Sub -Detail 'One of the three policy calls failed, so no policy data is reported for this subscription.'
+                        }
                 }
 
             # Advisor cost recommendations: follow nextLink; if any page fails the subscription counts as not read
@@ -113,6 +118,13 @@ function Get-ARIAPIResources {
                         {
                             foreach ($Row in $Page.value) { $AdvisorRows.Add($Row) }
                             if (!$Page.nextLink) { break }
+                            # DXC fork (F-06): the bearer token follows a pagination link only to the same Resource Manager host.
+                            if (-not (Test-ARITrustedArmUri -Uri $Page.nextLink -ExpectedHost $AzURL))
+                                {
+                                    Add-ARICoverageEntry -Status 'Partial' -Area 'Microsoft.Advisor/recommendations' -Target $Sub -Detail 'Pagination link pointed to an unexpected host and was not followed.'
+                                    $AdvisorCostRead = $false
+                                    break
+                                }
                             if ($PageCount -ge 100)
                                 {
                                     $AdvisorCostRead = $false
@@ -134,6 +146,7 @@ function Get-ARIAPIResources {
                     else
                         {
                             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Advisor cost recommendations could not be fully read for subscription ' + $Sub)
+                            Add-ARICoverageEntry -Status 'Partial' -Area 'Microsoft.Advisor/recommendations' -Target $Sub -Detail 'Cost recommendations could not be read completely and were left out for this subscription.'
                         }
                 }
 

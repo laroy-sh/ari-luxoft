@@ -23,6 +23,16 @@ function Connect-ARILoginSession {
     $ErrorActionPreference = 'Continue'
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Connect-LoginSession function')
+
+    # DXC fork (F-03): -Secret takes a SecureString. A plain string still works, with a warning, because it has
+    # already been exposed to the command history, transcripts and script block logging by the time it gets here.
+    $SecureSecret = $null
+    if ($Secret -is [securestring]) { $SecureSecret = $Secret }
+    elseif (![string]::IsNullOrEmpty($Secret))
+        {
+            Write-Warning 'The secret was passed as plain text. Pass a SecureString, or use a certificate, a managed identity or a federated credential.'
+            $SecureSecret = ConvertTo-SecureString -String ([string]$Secret) -AsPlainText -Force
+        }
     Write-Host $AzureEnvironment -BackgroundColor Green
     $Context = Get-AzContext -ErrorAction SilentlyContinue
     if (!$TenantID) {
@@ -44,9 +54,17 @@ function Connect-ARILoginSession {
                         $AZConfigNewLogin = Get-AzConfig -LoginExperienceV2 -WarningAction SilentlyContinue -InformationAction SilentlyContinue
                         if ($AZConfigNewLogin.value -eq 'On' )
                             {
-                                Update-AzConfig -LoginExperienceV2 Off | Out-Null
-                                Connect-AzAccount -Environment $AzureEnvironment | Out-Null
-                                Update-AzConfig -LoginExperienceV2 On | Out-Null
+                                # DXC fork (F-05): change the setting for this process only and always put it back.
+                                # Upstream changed the user's saved configuration and left it changed when sign-in failed.
+                                try
+                                    {
+                                        Update-AzConfig -LoginExperienceV2 Off -Scope Process | Out-Null
+                                        Connect-AzAccount -Environment $AzureEnvironment | Out-Null
+                                    }
+                                finally
+                                    {
+                                        Update-AzConfig -LoginExperienceV2 On -Scope Process | Out-Null
+                                    }
                             }
                         else
                             {
@@ -108,14 +126,12 @@ function Connect-ARILoginSession {
         elseif($AppId -and $Secret -and $CertificatePath -and $TenantID)
             {
                 Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Logging with AppID and CertificatePath')
-                $SecurePassword = ConvertTo-SecureString -String $Secret -AsPlainText -Force
-                Connect-AzAccount -ServicePrincipal -TenantId $TenantId -ApplicationId $AppId -CertificatePath $CertificatePath -CertificatePassword $SecurePassword | Out-Null
+                Connect-AzAccount -ServicePrincipal -TenantId $TenantId -ApplicationId $AppId -CertificatePath $CertificatePath -CertificatePassword $SecureSecret | Out-Null
             }            
         elseif($AppId -and $Secret -and $TenantID)
             {
                 Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Logging with AppID and Secret')
-                $SecurePassword = ConvertTo-SecureString -String $Secret -AsPlainText -Force
-                $Credential = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList $AppId, $SecurePassword
+                $Credential = New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList $AppId, $SecureSecret
                 Connect-AzAccount -ServicePrincipal -TenantId $TenantId -Credential $Credential | Out-Null
             }
         else
@@ -128,11 +144,19 @@ function Connect-ARILoginSession {
                                 $AZConfig = Get-AzConfig -LoginExperienceV2 -WarningAction SilentlyContinue -InformationAction SilentlyContinue
                                 if ($AZConfig.value -eq 'On')
                                     {
-                                        Update-AzConfig -LoginExperienceV2 Off | Out-Null
-                                        Update-AzConfig -EnableLoginByWam 0 | Out-Null
-                                        Connect-AzAccount -Tenant $TenantID -Environment $AzureEnvironment | Out-Null
-                                        Update-AzConfig -LoginExperienceV2 On | Out-Null
-                                        Update-AzConfig -EnableLoginByWam 1 | Out-Null
+                                        # DXC fork (F-05): process scope and a finally block, so the Web Account Manager
+                                        # broker is never left disabled in the user's saved configuration.
+                                        try
+                                            {
+                                                Update-AzConfig -LoginExperienceV2 Off -Scope Process | Out-Null
+                                                Update-AzConfig -EnableLoginByWam $false -Scope Process | Out-Null
+                                                Connect-AzAccount -Tenant $TenantID -Environment $AzureEnvironment | Out-Null
+                                            }
+                                        finally
+                                            {
+                                                Update-AzConfig -LoginExperienceV2 On -Scope Process | Out-Null
+                                                Update-AzConfig -EnableLoginByWam $true -Scope Process | Out-Null
+                                            }
                                     }
                                 else
                                     {

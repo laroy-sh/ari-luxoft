@@ -33,9 +33,8 @@ function Start-ARIExcelCustomization {
     else
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Running in Full Mode.')
-            $ARIMod = Get-InstalledModule -Name AzureResourceInventory
-
-            $ScriptVersion = [string]$ARIMod.Version
+            # DXC fork: the fork is loaded from a path or an internal feed, not installed from the PowerShell Gallery.
+            $ScriptVersion = Get-ARIForkVersion -Module $MyInvocation.MyCommand.Module
         }
 
 

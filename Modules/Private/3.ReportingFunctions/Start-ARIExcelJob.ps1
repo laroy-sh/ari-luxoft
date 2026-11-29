@@ -66,6 +66,9 @@ function Start-ARIExcelJob {
 
                     $SmaResources = $CacheData.$ModName
 
+                    # DXC fork (F-02): text that starts with "=" would be written as a live formula by ImportExcel.
+                    $null = Protect-ARISpreadsheetRows -Rows $SmaResources
+
                     $ModuleResourceCount = $SmaResources.count
 
                     if ($ModuleResourceCount -gt 0)

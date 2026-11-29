@@ -28,13 +28,17 @@ function Get-ARIUnsupportedData {
             $header = @{
                 'Authorization' = 'Bearer ' + $TokenData
             }
+            # DXC fork (F-06): send the token to the Resource Manager endpoint of the signed-in cloud.
+            # Upstream always called management.azure.com, also for the US Government and China clouds.
+            $ArmUrl = (Get-AzContext -Debug:$false).Environment.ResourceManagerUrl.TrimEnd('/')
         }
     catch
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Error: ' + $_.Exception.Message)
+            Add-ARICoverageEntry -Status 'Failed' -Area 'Service retirements' -Target 'Advisor metadata' -Detail ('No access token: ' + $_.Exception.Message)
             return
         }
-    $AdvisorMetadataUrl = "https://management.azure.com/providers/Microsoft.Advisor/metadata?api-version=2025-01-01&%24filter=recommendationCategory%20eq%20'HighAvailability'%20and%20recommendationSubCategory%20eq%20'ServiceUpgradeAndRetirement'%20and%20retirementDate%20ge%20'2024-01-01'&%24expand=ibiza"
+    $AdvisorMetadataUrl = "$ArmUrl/providers/Microsoft.Advisor/metadata?api-version=2025-01-01&%24filter=recommendationCategory%20eq%20'HighAvailability'%20and%20recommendationSubCategory%20eq%20'ServiceUpgradeAndRetirement'%20and%20retirementDate%20ge%20'2024-01-01'&%24expand=ibiza"
     
     try
         {
@@ -43,6 +47,7 @@ function Get-ARIUnsupportedData {
     catch
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Error: ' + $_.Exception.Message)
+            Add-ARICoverageEntry -Status 'Failed' -Area 'Service retirements' -Target 'Advisor metadata' -Detail $_.Exception.Message
             return
         }
     

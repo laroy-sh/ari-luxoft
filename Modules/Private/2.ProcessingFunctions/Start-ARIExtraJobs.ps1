@@ -40,6 +40,8 @@ function Start-ARIExtraJobs {
     $ARIModule = Join-Path $MyInvocation.MyCommand.Module.ModuleBase 'AzureResourceInventory.psd1'
     #$ARIModule = 'C:\usr\src\PSModules\AzureResourceInventory\AzureResourceInventory'
 
+    # DXC fork (F-09): a commented-out Visio job that downloaded a script and ran it was removed from this place.
+
     <######################################################### DRAW IO DIAGRAM JOB ######################################################################>
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Checking if Draw.io Diagram Job Should be Run.')
@@ -47,38 +49,6 @@ function Start-ARIExtraJobs {
         Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Draw.io Diagram Processing Job.')
         Invoke-ARIDrawIOJob -Subscriptions $Subscriptions -Resources $Resources -Advisories $Advisories -DDFile $DDFile -DiagramCache $DiagramCache -FullEnv $FullEnv -ResourceContainers $ResourceContainers -Automation $Automation -ARIModule $ARIModule
     }
-
-    <######################################################### VISIO DIAGRAM JOB ######################################################################>
-    <#
-    Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Checking if Visio Diagram Job Should be Run.')
-    if ($Diagram.IsPresent) {
-        Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Visio Diagram Processing Job.')
-        Start-job -Name 'VisioDiagram' -ScriptBlock {
-
-            If ($($args[5]) -eq $true) {
-                $ModuSeq = (New-Object System.Net.WebClient).DownloadString($($args[7]) + '/Extras/VisioDiagram.ps1')
-            }
-            Else {
-                $ModuSeq0 = New-Object System.IO.StreamReader($($args[0]) + '\Extras\VisioDiagram.ps1')
-                $ModuSeq = $ModuSeq0.ReadToEnd()
-                $ModuSeq0.Dispose()
-            }
-
-            $ScriptBlock = [Scriptblock]::Create($ModuSeq)
-
-            $VisioRun = ([PowerShell]::Create()).AddScript($ScriptBlock).AddArgument($($args[1])).AddArgument($($args[2])).AddArgument($($args[3])).AddArgument($($args[4]))
-
-            $VisioJob = $VisioRun.BeginInvoke()
-
-            while ($VisioJob.IsCompleted -contains $false) {}
-
-            $VisioRun.EndInvoke($VisioJob)
-
-            $VisioRun.Dispose()
-
-        } -ArgumentList $PSScriptRoot, $Subscriptions, $Resources, $Advisories, $DFile, $RunOnline, $Repo, $RawRepo   | Out-Null
-    }
-    #>
 
     <######################################################### SECURITY CENTER JOB ######################################################################>
 

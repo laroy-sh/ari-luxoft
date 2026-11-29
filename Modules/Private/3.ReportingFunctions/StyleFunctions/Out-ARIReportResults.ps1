@@ -31,14 +31,15 @@ function Out-ARIReportResults {
         $SkipPolicy,
         $SecurityCenter,
         $SkipAPIs,
-        $SkipDiagram
+        $SkipDiagram,
+        $Dxc
     )
 
     Write-Host ('Report Complete. Total Runtime was: ') -NoNewline -ForegroundColor Green
     Write-Host $Measure -ForegroundColor Cyan
     Write-Host ('Total Resources on Azure: ') -NoNewline
     Write-Host $ResourcesCount -ForegroundColor Cyan
-    Write-Host ('Total Resources on Excel: ') -NoNewline
+    Write-Host $(if ([string]::IsNullOrEmpty($File)) { 'Total Resources in the report: ' } else { 'Total Resources on Excel: ' }) -NoNewline
     Write-Host $TotalRes -ForegroundColor Cyan
     if (!$SkipAdvisory.IsPresent)
         {
@@ -65,9 +66,33 @@ function Out-ARIReportResults {
         }
 
     Write-Host ''
-    Write-Host ('Excel file saved at: ') -NoNewline
-    write-host $File -ForegroundColor Cyan
-    Write-Host ''
+    if (![string]::IsNullOrEmpty($File))
+        {
+            Write-Host ('Excel file saved at: ') -NoNewline
+            write-host $File -ForegroundColor Cyan
+            Write-Host ''
+        }
+
+    # DXC fork: outputs the fork adds to a run
+    if ($Dxc)
+        {
+            if ($Dxc.Findings -or $Dxc.HtmlFile -or $Dxc.SnapshotFile)
+                {
+                    Write-Host ('Findings from checks: ') -NoNewline
+                    Write-Host ([string]$Dxc.Findings) -ForegroundColor Cyan
+                }
+            Write-Host ('Collection gaps recorded: ') -NoNewline
+            Write-Host ([string]$Dxc.Gaps) -ForegroundColor $(if ($Dxc.Gaps) { 'Yellow' } else { 'Cyan' })
+            foreach ($Line in @(@('HTML report saved at: ', $Dxc.HtmlFile), @('Snapshot saved at: ', $Dxc.SnapshotFile), @('Drift report saved at: ', $Dxc.DriftFile), @('Evidence manifest saved at: ', $Dxc.ManifestFile), @('Manifest signature saved at: ', $Dxc.SignatureFile)))
+                {
+                    if ($Line[1])
+                        {
+                            Write-Host $Line[0] -NoNewline
+                            Write-Host $Line[1] -ForegroundColor Cyan
+                        }
+                }
+            Write-Host ''
+        }
 
     if(!$SkipDiagram.IsPresent)
         {

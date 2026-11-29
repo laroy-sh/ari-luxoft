@@ -5,7 +5,8 @@ function Invoke-AzureRAMPInventory {
         [string]$AzureEnvironment = 'AzureCloud',
         [string]$TenantID,
         [string]$AppId,
-        [string]$Secret,
+        # DXC fork (F-03): SecureString preferred; a plain string is accepted with a warning.
+        $Secret,
         [string]$CertificatePath,
         [string]$ReportName = 'AzureResourceInventory',
         [string]$ReportDir,
@@ -60,7 +61,7 @@ function Invoke-AzureRAMPInventory {
             $ReportName = 'ARI_Automation'
         }
 
-    Set-ARIFolder -DefaultPath $DefaultPath -DiagramCache $DiagramCache -ReportCache $ReportCache
+    Set-ARIFolder -DefaultPath $DefaultPath -DiagramCache $DiagramCache -ReportCache $ReportCache -Harden $ReportingPath.IsDefault
 
     [switch]$SKipAdvisory = $true
     [switch]$SkipPolicy = $true

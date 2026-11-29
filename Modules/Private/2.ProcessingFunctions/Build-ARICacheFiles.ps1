@@ -32,6 +32,23 @@ function Build-ARICacheFiles {
             Write-Progress -Id 1 -activity "Building Cache Files" -Status "$c% Complete." -PercentComplete $c
 
             $NewJobName = ($Job -replace 'ResourceJob_','')
+            # DXC fork: a category whose job failed or raised errors is recorded as a gap in the report.
+            $JobObject = Get-Job -Name $Job -ErrorAction SilentlyContinue
+            if ($JobObject)
+                {
+                    $JobErrors = @(@($JobObject.ChildJobs | ForEach-Object { $_.Error }) + @($JobObject.Error) | Where-Object { $_ })
+                    if ($JobObject.State -eq 'Failed')
+                        {
+                            # A process job reports the reason on its child job, a thread job on itself.
+                            $JobReason = [string]$JobObject.JobStateInfo.Reason.Message
+                            if (!$JobReason -and $JobObject.ChildJobs.Count -gt 0) { $JobReason = [string]$JobObject.ChildJobs[0].JobStateInfo.Reason.Message }
+                            Add-ARICoverageEntry -Status 'Failed' -Area 'Processing' -Target $NewJobName -Detail ('The processing job failed, so this category is missing from the report. ' + $JobReason)
+                        }
+                    elseif ($JobErrors.Count -gt 0)
+                        {
+                            Add-ARICoverageEntry -Status 'Partial' -Area 'Processing' -Target $NewJobName -Detail ([string]$JobErrors.Count + ' errors were raised while processing this category; rows or cells may be missing. First: ' + [string]$JobErrors[0])
+                        }
+                }
             $TempJob = Receive-Job -Name $Job
             if (![string]::IsNullOrEmpty($TempJob.values))
                 {

@@ -18,10 +18,13 @@ Authors: Claudio Merola
 #>
 
 function Start-ARIExtraReports {
-    Param($File, $Quotas, $SecurityCenter, $SkipPolicy, $SkipAdvisory, $IncludeCosts, $TableStyle, $HtmlReport, $ReportCache)
+    Param($File, $Quotas, $SecurityCenter, $SkipPolicy, $SkipAdvisory, $IncludeCosts, $TableStyle, $HtmlReport, $ReportCache, $SkipExcel)
 
-    # The job results below are consumed once, so the HTML report keeps its own copy next to the cache
-    $KeepForHtml = ($HtmlReport -and $HtmlReport.IsPresent -and $ReportCache)
+    # DXC fork: the job results below are consumed once, so the HTML report and the snapshot keep their own copy
+    # next to the cache. With -SkipExcel the jobs are still received, only the workbook sheets are not written.
+    # Values are neutralised (F-02) after that copy is saved, so only the workbook sees the changed text.
+    $KeepForHtml = ([bool]$HtmlReport -and $ReportCache)
+    $WriteExcel = (-not [bool]$SkipExcel)
 
     Write-Progress -activity 'Azure Inventory' -Status "70% Complete." -PercentComplete 70 -CurrentOperation "Reporting Extra Resources.."
 
@@ -32,7 +35,7 @@ function Start-ARIExtraReports {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Generating Quota Usage Sheet.')
             Write-Progress -Id 1 -activity 'Azure Resource Inventory Quota Usage' -Status "50% Complete." -PercentComplete 50 -CurrentOperation "Building Quota Sheet"
 
-            Build-ARIQuotaReport -File $File -AzQuota $Quotas -TableStyle $TableStyle
+            if ($WriteExcel) { Build-ARIQuotaReport -File $File -AzQuota $Quotas -TableStyle $TableStyle }
             if ($KeepForHtml)
                 {
                     $QuotaRows = foreach ($Quota in $Quotas.properties) { foreach ($Data in $Quota.Data) { [PSCustomObject]@{ 'Subscription' = $Quota.Subscription; 'Region' = $Quota.Location; 'Quota' = $Data.Name.LocalizedValue; 'Current Usage' = $Data.currentValue; 'Limit' = $Data.limit } } }
@@ -58,8 +61,8 @@ function Start-ARIExtraReports {
                 $Sec = Receive-Job -Name 'Security'
                 Remove-Job -Name 'Security' | Out-Null
 
-                Build-ARISecCenterReport -File $File -Sec $Sec -TableStyle $TableStyle
                 if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'SecurityCenter' -Data $Sec }
+                if ($WriteExcel) { $null = Protect-ARISpreadsheetRows -Rows $Sec; Build-ARISecCenterReport -File $File -Sec $Sec -TableStyle $TableStyle }
 
                 Write-Progress -Id 1 -activity 'Processing Security Center Advisories'  -Status "100% Complete." -Completed
             }
@@ -82,8 +85,8 @@ function Start-ARIExtraReports {
                 $Pol = Receive-Job -Name 'Policy'
                 Remove-Job -Name 'Policy' | Out-Null
 
-                Build-ARIPolicyReport -File $File -Pol $Pol -TableStyle $TableStyle
                 if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Policy' -Data $Pol }
+                if ($WriteExcel) { $null = Protect-ARISpreadsheetRows -Rows $Pol; Build-ARIPolicyReport -File $File -Pol $Pol -TableStyle $TableStyle }
 
                 Write-Progress -Id 1 -activity 'Processing Policies'  -Status "100% Complete." -Completed
             }
@@ -105,8 +108,9 @@ function Start-ARIExtraReports {
                 $Adv = Receive-Job -Name 'Advisory'
                 Remove-Job -Name 'Advisory' | Out-Null
 
-                Build-ARIAdvisoryReport -File $File -Adv $Adv -TableStyle $TableStyle
                 if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Advisor' -Data $Adv }
+                # 'Annual Savings' is a formula ARI builds itself from a number Advisor returns; it stays a formula.
+                if ($WriteExcel) { $null = Protect-ARISpreadsheetRows -Rows $Adv -Except 'Annual Savings'; Build-ARIAdvisoryReport -File $File -Adv $Adv -TableStyle $TableStyle }
 
                 Write-Progress -Id 1 -activity 'Processing Advisories'  -Status "100% Complete." -Completed
             }
@@ -126,8 +130,8 @@ function Start-ARIExtraReports {
     $AzSubs = Receive-Job -Name 'Subscriptions'
     Remove-Job -Name 'Subscriptions' | Out-Null
 
-    Build-ARISubsReport -File $File -Sub $AzSubs -IncludeCosts $IncludeCosts -TableStyle $TableStyle
     if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Subscriptions' -Data $AzSubs }
+    if ($WriteExcel) { $null = Protect-ARISpreadsheetRows -Rows $AzSubs; Build-ARISubsReport -File $File -Sub $AzSubs -IncludeCosts $IncludeCosts -TableStyle $TableStyle }
 
     Clear-ARIMemory
 

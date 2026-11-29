@@ -45,6 +45,7 @@ Function Start-ARIReporOrchestration {
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Default Data Reporting.')
 
+    # DXC fork: the governance datasets are also saved next to the cache for the HTML report.
     Start-ARIExtraReports -File $File -Quotas $Quotas -SecurityCenter $SecurityCenter -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -TableStyle $TableStyle -HtmlReport $HtmlReport -ReportCache $ReportCache
 
 }

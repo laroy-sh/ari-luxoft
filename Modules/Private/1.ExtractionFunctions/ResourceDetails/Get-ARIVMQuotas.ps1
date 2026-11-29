@@ -28,6 +28,8 @@ function Get-AriVMQuotas {
     catch
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Error: ' + $_.Exception.Message)
+            # DXC fork: a read that could not start is a gap in the report, not only a debug line.
+            Add-ARICoverageEntry -Status 'Failed' -Area 'Microsoft.Compute/locations' -Target 'all subscriptions' -Detail ('VM quotas not read, no access token: ' + $_.Exception.Message)
             return
         }
 

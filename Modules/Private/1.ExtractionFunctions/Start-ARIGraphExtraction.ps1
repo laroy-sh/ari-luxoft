@@ -22,6 +22,13 @@ Function Start-ARIGraphExtraction {
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Extractor function')
 
+    # DXC fork (F-07): these four values are placed inside quoted strings of the Resource Graph queries below,
+    # so the query text uses escaped copies. The original parameters are passed on unchanged.
+    $KqlResourceGroup = @($ResourceGroup | Where-Object { $_ } | ForEach-Object { ConvertTo-ARIKqlLiteral -Value ([string]$_) })
+    $KqlTagKey = if (![string]::IsNullOrEmpty($TagKey)) { ConvertTo-ARIKqlLiteral -Value ([string]$TagKey) }
+    $KqlTagValue = if (![string]::IsNullOrEmpty($TagValue)) { ConvertTo-ARIKqlLiteral -Value ([string]$TagValue) }
+    $KqlManagementGroup = if (![string]::IsNullOrEmpty($ManagementGroup)) { ConvertTo-ARIKqlLiteral -Value ([string]$ManagementGroup) }
+
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Powershell Edition: ' + ([string]$psversiontable.psEdition))
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Powershell Version: ' + ([string]$psversiontable.psVersion))
 
@@ -65,7 +72,7 @@ Function Start-ARIGraphExtraction {
             $MGQueryExtension = ''
             if(![string]::IsNullOrEmpty($ResourceGroup) -and ![string]::IsNullOrEmpty($SubscriptionID))
                 {
-                    $RGQueryExtension = "| where resourceGroup in~ ('$([String]::Join("','",$ResourceGroup))')"
+                    $RGQueryExtension = "| where resourceGroup in~ ('$([String]::Join("','",$KqlResourceGroup))')"
                 }
             elseif(![string]::IsNullOrEmpty($TagKey) -or ![string]::IsNullOrEmpty($TagValue))
                 {
@@ -73,19 +80,19 @@ Function Start-ARIGraphExtraction {
                     $TagQueryExtension = "| where isnotempty(tags) | mvexpand tags | extend tagKey = tostring(bag_keys(tags)[0]) | extend tagValue = tostring(tags[tagKey]) "
 
                     if (![string]::IsNullOrEmpty($TagKey)){ 
-                        $TagQueryExtension = $TagQueryExtension + "| where tagKey =~ '$TagKey'"
+                        $TagQueryExtension = $TagQueryExtension + "| where tagKey =~ '$KqlTagKey'"
                     }
 
                     if (![string]::IsNullOrEmpty($TagValue)){ 
-                        $TagQueryExtension = $TagQueryExtension + " and tagValue =~ '$TagValue'"
+                        $TagQueryExtension = $TagQueryExtension + " and tagValue =~ '$KqlTagValue'"
                     }
 
                     #$TagQueryExtension = "| where isnotempty(tags) | mvexpand tags | extend tagKey = tostring(bag_keys(tags)[0]) | extend tagValue = tostring(tags[tagKey]) | where tagKey =~ '$TagKey' and tagValue =~ '$TagValue'"
                 }
             elseif (![string]::IsNullOrEmpty($ManagementGroup))
                 {
-                    $MGQueryExtension = "| join kind=inner (resourcecontainers | where type == 'microsoft.resources/subscriptions' | mv-expand managementGroupParent = properties.managementGroupAncestorsChain | where managementGroupParent.name =~ '$ManagementGroup' | project subscriptionId, managanagementGroup = managementGroupParent.name) on subscriptionId"
-                    $MGContainerExtension = "| mv-expand managementGroupParent = properties.managementGroupAncestorsChain | where managementGroupParent.name =~ '$ManagementGroup'"
+                    $MGQueryExtension = "| join kind=inner (resourcecontainers | where type == 'microsoft.resources/subscriptions' | mv-expand managementGroupParent = properties.managementGroupAncestorsChain | where managementGroupParent.name =~ '$KqlManagementGroup' | project subscriptionId, managanagementGroup = managementGroupParent.name) on subscriptionId"
+                    $MGContainerExtension = "| mv-expand managementGroupParent = properties.managementGroupAncestorsChain | where managementGroupParent.name =~ '$KqlManagementGroup'"
                 }
         }
 

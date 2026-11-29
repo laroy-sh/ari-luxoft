@@ -18,11 +18,20 @@ Authors: Claudio Merola
 
 #>
 
+function Set-ARIExcelBaseline {
+    # DXC fork (F-10): remember the Excel processes that were already running before this run started one.
+    $Script:ARIExcelBaseline = @(Get-Process -Name "excel" -ErrorAction Ignore | ForEach-Object { $_.Id })
+}
+
 function Remove-ARIExcelProcess {
 
-    if (Get-Process -Name "excel" -ErrorAction Ignore | Where-Object { $_.CommandLine -like '*/automation*' } )
+    # DXC fork (F-10): stop only automation instances that appeared during this run. Upstream stopped every
+    # Excel process started with /automation, including ones that belong to other tools.
+    $Baseline = @($Script:ARIExcelBaseline)
+    $Mine = Get-Process -Name "excel" -ErrorAction Ignore | Where-Object { $_.CommandLine -like '*/automation*' -and $Baseline -notcontains $_.Id }
+    if ($Mine)
         {
             Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss') + ' - Stopping Excel process.')
-            Get-Process -Name "excel" -ErrorAction Ignore | Where-Object { $_.CommandLine -like '*/automation*' } | Stop-Process -Force
+            $Mine | Stop-Process -Force
         }
 }

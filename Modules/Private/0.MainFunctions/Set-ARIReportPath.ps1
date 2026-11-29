@@ -20,30 +20,27 @@ Authors: Claudio Merola
 function Set-ARIReportPath {
     Param($ReportDir)
 
+    # DXC fork (F-04): the default is the user's profile on every platform. Upstream used C:\AzureResourceInventory,
+    # which other local users of a shared Windows host can read and modify.
+    $IsDefault = $false
     if ($ReportDir)
         {
             $DefaultPath = $ReportDir
-            $DiagramCache = Join-Path $ReportDir "DiagramCache"
-            $ReportCache = Join-Path $ReportDir 'ReportCache'
-        }
-    elseif (Resolve-Path -Path 'C:\' -ErrorAction SilentlyContinue)
-        {
-            $DefaultPath = Join-Path "C:\" "AzureResourceInventory"
-            $DiagramCache = Join-Path "C:\" "AzureResourceInventory" "DiagramCache"
-            $ReportCache = Join-Path "C:\" "AzureResourceInventory"'ReportCache'
         }
     else
         {
             $DefaultPath = Join-Path "$HOME" "AzureResourceInventory"
-            $DiagramCache = Join-Path "$HOME" "AzureResourceInventory" "DiagramCache"
-            $ReportCache = Join-Path "$HOME" "AzureResourceInventory" 'ReportCache'
+            $IsDefault = $true
         }
+    $DiagramCache = Join-Path $DefaultPath "DiagramCache"
+    $ReportCache = Join-Path $DefaultPath 'ReportCache'
 
     $ReportPath = @{
         'DefaultPath' = $DefaultPath;
         'DiagramCache' = $DiagramCache;
-        'ReportCache' = $ReportCache
+        'ReportCache' = $ReportCache;
+        'IsDefault' = $IsDefault
     }
-    
+
     return $ReportPath
 }
