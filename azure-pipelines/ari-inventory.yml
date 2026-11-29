@@ -28,60 +28,48 @@ pool:
 variables:
   azureServiceConnection: 'ARI-ServiceConnection' # Replace with your service connection name
 
+# DXC fork (F-08). Differences from the upstream sample:
+#  - the module is imported from this checkout, not installed from the PowerShell Gallery, so the pipeline runs
+#    the reviewed fork and not whatever the gallery serves that day;
+#  - dependencies are installed at the versions in dependencies.lock.psd1;
+#  - pipeline parameters reach the script as environment variables. Written into the script text with ${{ }}
+#    they were pasted in before PowerShell parsed it, so a parameter value could add commands;
+#  - the report is the HTML file plus snapshot and manifest (-SkipExcel), so ImportExcel is not installed.
+# This file has not been run in Azure Pipelines by the fork authors. Try it in a test project first.
 steps:
-- task: AzureCLI@2
-  displayName: 'Install and Run Azure Resource Inventory'
+- checkout: self
+  persistCredentials: false
+
+- task: AzurePowerShell@5
+  displayName: 'Run Azure Resource Inventory (DXC Luxoft fork)'
   inputs:
     azureSubscription: $(azureServiceConnection)
-    scriptType: 'ps'
-    scriptLocation: 'inlineScript'
-    inlineScript: |
-      # Install required modules
-      Install-Module -Name AzureResourceInventory -Force -Scope CurrentUser
-      Install-Module -Name Az.Accounts -Force -Scope CurrentUser
-      Install-Module -Name ImportExcel -Force -Scope CurrentUser
-      
-      # Import ARI module
-      Import-Module AzureResourceInventory
-      
-      # Prepare parameters
-      $params = @{}
-      
-      # If subscription ID is provided
-      if ("${{ parameters.subscriptionId }}" -ne "") {
-        $params.Add("SubscriptionID", "${{ parameters.subscriptionId }}")
-      }
-      
-      # If resource group is provided
-      if ("${{ parameters.resourceGroup }}" -ne "") {
-        $params.Add("ResourceGroup", "${{ parameters.resourceGroup }}")
-      }
-      
-      # Set report name
-      if ("${{ parameters.reportName }}" -ne "") {
-        $params.Add("ReportName", "${{ parameters.reportName }}")
-      } else {
-        $params.Add("ReportName", "AzureInventory_$(Get-Date -Format 'yyyyMMdd')")
-      }
-      
-      # Add any other parameters you want to use here
-      # For example: 
-      # $params.Add("SecurityCenter", $true)
-      # $params.Add("IncludeTags", $true)
-      # $params.Add("DiagramFullEnvironment", $true)
-      
-      # Run ARI
+    azurePowerShellVersion: 'LatestVersion'
+    pwsh: true
+    ScriptType: 'InlineScript'
+    Inline: |
+      $ErrorActionPreference = 'Stop'
+      & "$env:BUILD_SOURCESDIRECTORY/tools/Install-ARIDependencies.ps1" -SkipOptional
+      Import-Module "$env:BUILD_SOURCESDIRECTORY/AzureResourceInventory.psd1" -Force
+
+      $OutDir = Join-Path $env:BUILD_ARTIFACTSTAGINGDIRECTORY 'ari-reports'
+      # The task has already signed in with the service connection. Passing its tenant makes Invoke-ARI reuse
+      # that session instead of starting an interactive sign-in.
+      $params = @{ TenantID = (Get-AzContext).Tenant.Id; ReportDir = $OutDir; SkipExcel = $true; Snapshot = $true; SkipDiagram = $true }
+      if ($env:ARI_SUBSCRIPTION_ID) { $params.SubscriptionID = $env:ARI_SUBSCRIPTION_ID }
+      if ($env:ARI_RESOURCE_GROUP)  { $params.ResourceGroup  = $env:ARI_RESOURCE_GROUP }
+      $params.ReportName = if ($env:ARI_REPORT_NAME) { $env:ARI_REPORT_NAME } else { 'AzureInventory' }
+
+      # Add any other parameters you want to use here, for example:
+      # $params.SecurityCenter = $true
+      # $params.IncludeTags = $true
+      # $params.CompareWith = '<path to the snapshot of the previous run>'
+
       Invoke-ARI @params
-      
-      # Create artifacts directory
-      New-Item -Path "$(Build.ArtifactStagingDirectory)/ari-reports" -ItemType Directory -Force
-      
-      # Move reports to artifacts directory
-      Move-Item -Path "*.xlsx" -Destination "$(Build.ArtifactStagingDirectory)/ari-reports/" -Force
-      
-      if (Test-Path "*.drawio") {
-        Move-Item -Path "*.drawio" -Destination "$(Build.ArtifactStagingDirectory)/ari-reports/" -Force
-      }
+  env:
+    ARI_SUBSCRIPTION_ID: ${{ parameters.subscriptionId }}
+    ARI_RESOURCE_GROUP: ${{ parameters.resourceGroup }}
+    ARI_REPORT_NAME: ${{ parameters.reportName }}
 
 - task: PublishBuildArtifacts@1
   displayName: 'Publish Inventory Reports'

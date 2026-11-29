@@ -16,6 +16,10 @@ on:
         required: false
         default: 'TestInventory'
 
+# DXC fork (F-08): the token this sample gets is read-only.
+permissions:
+  contents: read
+
 jobs:
   run-inventory:
     runs-on: ubuntu-latest
@@ -29,14 +33,20 @@ jobs:
           echo "Azure login simulated for local testing"
 
       # For local testing with act, we'll simulate the module installation and ARI execution
+      # DXC fork (F-08): workflow inputs reach the script as environment variables. Written into the script text
+      # with ${{ }} they were expanded before the shell parsed the line, so an input could add commands.
       - name: Simulate ARI Installation and Run
         shell: bash
+        env:
+          ARI_REPORT_NAME: ${{ github.event.inputs.reportName }}
+          ARI_SUBSCRIPTION_ID: ${{ github.event.inputs.subscriptionId }}
+          ARI_RESOURCE_GROUP: ${{ github.event.inputs.resourceGroup }}
         run: |
           echo "Installing ARI modules (simulation for testing)"
           echo "Running Invoke-ARI with parameters:"
-          echo "- ReportName: ${{ github.event.inputs.reportName }}"
-          echo "- SubscriptionID: ${{ github.event.inputs.subscriptionId }}"
-          echo "- ResourceGroup: ${{ github.event.inputs.resourceGroup }}"
+          echo "- ReportName: $ARI_REPORT_NAME"
+          echo "- SubscriptionID: $ARI_SUBSCRIPTION_ID"
+          echo "- ResourceGroup: $ARI_RESOURCE_GROUP"
           
           # Create dummy report files
           mkdir -p ari-reports
