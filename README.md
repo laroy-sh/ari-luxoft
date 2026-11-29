@@ -178,7 +178,7 @@ A merge is the moment to re-read what upstream changed, because upstream changes
 
 ## Reporting the findings upstream
 
-The findings in the review apply to the upstream project as well, and at the time of writing none has been reported there. Upstream's [security policy](SECURITY.md) asks for vulnerabilities to be reported privately to the Microsoft Security Response Center and not through public issues. F-01 and F-02 are the two that warrant a report. Until that has happened, think before making this repository public: the review document describes both in detail.
+The findings in the review apply to the upstream project as well, and at the time of writing none has been reported there. Upstream's [security policy](SECURITY.md) asks for vulnerabilities to be reported privately to the Microsoft Security Response Center and not through public issues. F-01 and F-02 are the two that warrant a report. This repository is a public fork and the review document in it describes both in detail, so that report should be made without delay.
 
 ## Licence and attribution
 

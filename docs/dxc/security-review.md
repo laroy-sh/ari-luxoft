@@ -4,7 +4,7 @@ Review date: 29 November 2026. Reviewed: microsoft/ARI at commit 9378d2c, module
 
 This is the review that was done before the fork was taken, followed by the status of each finding in the fork. The review text describes the upstream code as it was found; it has been left as written, apart from one correction noted at the end. What the fork did about each finding is summarised in the last section and described in full in [fixes.md](fixes.md).
 
-The findings also apply to the upstream project and have not been reported there at the time of writing. Upstream asks for vulnerabilities to be reported privately to the Microsoft Security Response Center. Keep that in mind before this document is shared outside DXC Luxoft or the repository is made public.
+The findings also apply to the upstream project and have not been reported there at the time of writing. Upstream asks for vulnerabilities to be reported privately to the Microsoft Security Response Center. This document is in a public fork, so the report for F-01 and F-02 should be made without delay.
 
 
 ## Verdict
