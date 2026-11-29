@@ -18,7 +18,10 @@ Authors: Claudio Merola
 #>
 
 function Start-ARIExtraReports {
-    Param($File, $Quotas, $SecurityCenter, $SkipPolicy, $SkipAdvisory, $IncludeCosts, $TableStyle)
+    Param($File, $Quotas, $SecurityCenter, $SkipPolicy, $SkipAdvisory, $IncludeCosts, $TableStyle, $HtmlReport, $ReportCache)
+
+    # The job results below are consumed once, so the HTML report keeps its own copy next to the cache
+    $KeepForHtml = ($HtmlReport -and $HtmlReport.IsPresent -and $ReportCache)
 
     Write-Progress -activity 'Azure Inventory' -Status "70% Complete." -PercentComplete 70 -CurrentOperation "Reporting Extra Resources.."
 
@@ -30,6 +33,11 @@ function Start-ARIExtraReports {
             Write-Progress -Id 1 -activity 'Azure Resource Inventory Quota Usage' -Status "50% Complete." -PercentComplete 50 -CurrentOperation "Building Quota Sheet"
 
             Build-ARIQuotaReport -File $File -AzQuota $Quotas -TableStyle $TableStyle
+            if ($KeepForHtml)
+                {
+                    $QuotaRows = foreach ($Quota in $Quotas.properties) { foreach ($Data in $Quota.Data) { [PSCustomObject]@{ 'Subscription' = $Quota.Subscription; 'Region' = $Quota.Location; 'Quota' = $Data.Name.LocalizedValue; 'Current Usage' = $Data.currentValue; 'Limit' = $Data.limit } } }
+                    Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Quota' -Data $QuotaRows
+                }
 
             Write-Progress -Id 1 -activity 'Azure Resource Inventory Quota Usage' -Status "100% Complete." -Completed
         }
@@ -51,6 +59,7 @@ function Start-ARIExtraReports {
                 Remove-Job -Name 'Security' | Out-Null
 
                 Build-ARISecCenterReport -File $File -Sec $Sec -TableStyle $TableStyle
+                if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'SecurityCenter' -Data $Sec }
 
                 Write-Progress -Id 1 -activity 'Processing Security Center Advisories'  -Status "100% Complete." -Completed
             }
@@ -74,6 +83,7 @@ function Start-ARIExtraReports {
                 Remove-Job -Name 'Policy' | Out-Null
 
                 Build-ARIPolicyReport -File $File -Pol $Pol -TableStyle $TableStyle
+                if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Policy' -Data $Pol }
 
                 Write-Progress -Id 1 -activity 'Processing Policies'  -Status "100% Complete." -Completed
             }
@@ -96,6 +106,7 @@ function Start-ARIExtraReports {
                 Remove-Job -Name 'Advisory' | Out-Null
 
                 Build-ARIAdvisoryReport -File $File -Adv $Adv -TableStyle $TableStyle
+                if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Advisor' -Data $Adv }
 
                 Write-Progress -Id 1 -activity 'Processing Advisories'  -Status "100% Complete." -Completed
             }
@@ -116,6 +127,7 @@ function Start-ARIExtraReports {
     Remove-Job -Name 'Subscriptions' | Out-Null
 
     Build-ARISubsReport -File $File -Sub $AzSubs -IncludeCosts $IncludeCosts -TableStyle $TableStyle
+    if ($KeepForHtml) { Save-ARIHtmlExtra -ReportCache $ReportCache -Name 'Subscriptions' -Data $AzSubs }
 
     Clear-ARIMemory
 

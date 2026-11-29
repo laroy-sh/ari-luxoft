@@ -212,3 +212,6 @@ $RECYCLE.BIN/
 # Dependency directories
 vendor/
 additions.md
+
+# Licensed brand typeface: place the OTF files locally to embed them, do not commit them without checking the licence
+Modules/Private/3.ReportingFunctions/HtmlReport/fonts/GT-Standard-*.otf

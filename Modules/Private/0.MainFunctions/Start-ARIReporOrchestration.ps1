@@ -26,7 +26,8 @@ Function Start-ARIReporOrchestration {
     $SkipAdvisory,
     $Automation,
     $TableStyle,
-    $IncludeCosts)
+    $IncludeCosts,
+    $HtmlReport)
 
     Write-Progress -activity 'Azure Inventory' -Status "65% Complete." -PercentComplete 65 -CurrentOperation "Starting the Report Phase.."
 
@@ -44,6 +45,6 @@ Function Start-ARIReporOrchestration {
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Starting Default Data Reporting.')
 
-    Start-ARIExtraReports -File $File -Quotas $Quotas -SecurityCenter $SecurityCenter -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -TableStyle $TableStyle
+    Start-ARIExtraReports -File $File -Quotas $Quotas -SecurityCenter $SecurityCenter -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -TableStyle $TableStyle -HtmlReport $HtmlReport -ReportCache $ReportCache
 
 }

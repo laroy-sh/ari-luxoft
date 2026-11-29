@@ -19,8 +19,12 @@
 
 #>
 
-foreach ($directory in @('modules\Private', '.\modules\Public\PublicFunctions')) {
-    Get-ChildItem -Path "$PSScriptRoot\$directory\*.ps1" -Recurse | ForEach-Object { . $_.FullName }
+# Join-Path keeps this working on case-sensitive file systems (Linux, macOS), where 'modules\Private' does not
+# resolve to the 'Modules' folder of a git checkout and the module would load with no functions at all.
+# The folder is 'Modules' in git and 'modules' in the PowerShell Gallery package, so resolve it without relying on case.
+$ModulesRoot = (Get-ChildItem -Path $PSScriptRoot -Directory | Where-Object { $_.Name -ieq 'Modules' } | Select-Object -First 1).FullName
+foreach ($directory in @((Join-Path $ModulesRoot 'Private'), (Join-Path $ModulesRoot 'Public' 'PublicFunctions'))) {
+    Get-ChildItem -Path $directory -Filter '*.ps1' -Recurse | ForEach-Object { . $_.FullName }
 }
 
 

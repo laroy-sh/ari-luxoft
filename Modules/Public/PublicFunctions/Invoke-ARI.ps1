@@ -94,6 +94,12 @@
 .PARAMETER ReportDir
     Specifies the directory where the report will be saved.
 
+.PARAMETER HtmlReport
+    Also writes a self-contained HTML report (DXC Luxoft design) next to the Excel file. The file inlines its data, styles, fonts and logo and makes no network request.
+
+.PARAMETER HtmlSensitivity
+    Sensitivity label printed on the HTML report. Valid values are 'DXC Public', 'DXC Internal', 'DXC Confidential' and 'DXC Restricted'. Default is 'DXC Confidential'.
+
 .EXAMPLE
     Default utilization. Read all tenants you have privileges, select a tenant in menu and collect from all subscriptions:
     PS C:\> Invoke-ARI
@@ -163,7 +169,11 @@ Function Invoke-ARI {
         [switch]$Lite,
         [switch]$Help,
         [switch]$DeviceLogin,
-        [switch]$DiagramFullEnvironment
+        [switch]$DiagramFullEnvironment,
+        [Alias("Html")]
+        [switch]$HtmlReport,
+        [ValidateSet('DXC Public', 'DXC Internal', 'DXC Confidential', 'DXC Restricted')]
+        [string]$HtmlSensitivity = 'DXC Confidential'
         )
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Debugging Mode: On. ErrorActionPreference was set to "Continue", every error will be presented.')
@@ -346,7 +356,7 @@ Function Invoke-ARI {
 
     $ReportingRunTime = [System.Diagnostics.Stopwatch]::StartNew()
 
-        Start-ARIReporOrchestration -ReportCache $ReportCache -SecurityCenter $SecurityCenter -File $File -Quotas $Quotas -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -Automation $Automation -TableStyle $TableStyle
+        Start-ARIReporOrchestration -ReportCache $ReportCache -SecurityCenter $SecurityCenter -File $File -Quotas $Quotas -SkipPolicy $SkipPolicy -SkipAdvisory $SkipAdvisory -IncludeCosts $IncludeCosts -Automation $Automation -TableStyle $TableStyle -HtmlReport $HtmlReport
 
     Write-Debug ((get-date -Format 'yyyy-MM-dd_HH_mm_ss')+' - '+'Generating Overview sheet (Charts).')
 
@@ -370,6 +380,27 @@ Function Invoke-ARI {
             Write-Host "Report Building Finished: " -ForegroundColor Green -NoNewline
             Write-Host $ReportingTotalTime -ForegroundColor Cyan
         }
+
+        # The HTML report reads the same cache files as the Excel report, so it has to run before the cache is cleared
+        if ($HtmlReport.IsPresent)
+            {
+                $HtmlFile = [System.IO.Path]::ChangeExtension($File, '.html')
+                try
+                    {
+                        $HtmlContext = Get-AzContext -ErrorAction SilentlyContinue -Debug:$false
+                        $HtmlScope = ([string]@($Subscriptions).Count + ' subscriptions')
+                        if ($ManagementGroup) { $HtmlScope += (', management group ' + ($ManagementGroup -join ', ')) }
+                        if ($ResourceGroup) { $HtmlScope += (', resource groups ' + ($ResourceGroup -join ', ')) }
+                        $HtmlResult = Export-ARIHtmlReport -ReportCache $ReportCache -File $HtmlFile -Sensitivity $HtmlSensitivity -TenantID $TenantID -Scope $HtmlScope -RunBy $HtmlContext.Account.Id -SubscriptionCount @($Subscriptions).Count -Duration $TotalRunTime.Elapsed.ToString("hh\:mm\:ss") -ModuleVersion ([string]$MyInvocation.MyCommand.Module.Version)
+                        Write-Host 'HTML Report Saved As: ' -NoNewline
+                        Write-Host $HtmlResult.File -ForegroundColor Cyan
+                    }
+                catch
+                    {
+                        Write-Warning ('HTML report was not created: ' + $_.Exception.Message)
+                        $HtmlFile = $null
+                    }
+            }
 
         # Clear memory to remove as many memory footprint as possible
         Clear-ARIMemory
@@ -401,6 +432,12 @@ Function Invoke-ARI {
             Write-Output "Sending Excel file to Storage Account:"
             Write-Output $File
             Set-AzStorageBlobContent -File $File -Container $StorageContainer -Context $StorageContext | Out-Null
+            if ($HtmlReport.IsPresent -and $HtmlFile)
+                {
+                    Write-Output "Sending HTML file to Storage Account:"
+                    Write-Output $HtmlFile
+                    Set-AzStorageBlobContent -File $HtmlFile -Container $StorageContainer -Context $StorageContext -Properties @{ ContentType = 'text/html' } | Out-Null
+                }
             if(!$SkipDiagram.IsPresent)
                 {
                     Write-Output "Sending Diagram file to Storage Account:"
