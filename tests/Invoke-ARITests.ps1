@@ -530,6 +530,7 @@ Test-Case 'HTML report: hostile values stay data, policy and structure are intac
     Assert-True (@($Parsed.sheets | Where-Object { $_.name -eq 'Collection gaps' }).Count -eq 1) 'the Collection gaps sheet is present'
     # No label was asked for, so none is printed, and the report names no company in its text.
     Assert-Equal '' ([string]$Parsed.meta.sensitivity) 'no sensitivity label by default'
+    Assert-True ($Html.Contains('<title>Azure Resource Inventory</title>')) 'the page title is the report title alone when there is no label'
     Assert-Equal 'Luxoft / Cloud inventory' $Parsed.meta.eyebrow 'the eyebrow says Luxoft'
     Assert-True ($Parsed.meta.tool -like '*Luxoft HTML report') 'the footer says Luxoft'
     Assert-True (-not $Parsed.meta.PSObject.Properties['copyright']) 'no copyright line'
@@ -544,6 +545,7 @@ Test-Case 'HTML report: the optional label is printed when asked for, other valu
         $Html = [System.IO.File]::ReadAllText($File)
         Assert-True ($Html.Length -gt 100000) "report with label $Label written"
         Assert-True ($Html.Contains('"sensitivity":"' + $Label + '"')) 'the label is in the report data'
+        Assert-True ($Html.Contains('<title>Azure Resource Inventory - ' + $Label + '</title>')) 'the label is in the page title'
         Assert-True ($Html -notmatch '__ARI_[A-Z_]+__') 'no template placeholder left'
     }
     Assert-Throws { Export-ARIHtmlReport -File (Join-Path $Folder 'x.html') -ReportCache (Get-FirstRun).Cache -Sensitivity 'Secret' } '*'
